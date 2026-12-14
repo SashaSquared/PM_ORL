@@ -1,9 +1,9 @@
 function validWeek(s){if(typeof s!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;const d=new Date(s+'T00:00:00Z');return !isNaN(d)&&d.toISOString().slice(0,10)===s&&d.getUTCDay()===1;}
-function canEditReport(u,r){return ['Curator','Head'].includes(u.role)|| (r.checked_by===u.discord_id && (r.report_type==='main'||u.role==='Dep'));}
-function canDeleteReport(u,r){return ['Curator','Head'].includes(u.role)||(u.role==='Dep'&&r.report_type==='instructor');}
+function canEditReport(u,r){return ['Curator','Head','Dep'].includes(u.role)|| (u.role==='INTS' && r.report_type==='main' && r.checked_by===u.discord_id);}
+function canDeleteReport(u,r){return ['Curator','Head','Dep'].includes(u.role)||(u.role==='INTS'&&r.report_type==='main');}
 
 /* =========================================
-   PM OS — SERVER API v1.4.2
+   PM OS — SERVER API v1.4.4
    Created by A & A Mercury
    ========================================= */
 
@@ -333,7 +333,7 @@ export default {
 
                 return json({
                     service: 'PM OS',
-                    version: '1.4.2',
+                    version: '1.4.4',
                     status: 'ok',
                     database: 'connected',
 
@@ -891,17 +891,17 @@ export default {
                         assigned_by,
                         assigned_at, is_blocked, blocked_at, blocked_by
                     FROM users
-                    WHERE (? = 'Curator' OR is_blocked = 0)
+                    WHERE (is_blocked = 0 OR ? = 'Curator' OR (? = 'Head' AND role IN ('Dep','INTS')) OR (? = 'Dep' AND role = 'INTS'))
                     AND (? != 'Dep' OR role IN ('Pending','INTS'))
                     ORDER BY created_at DESC
-                `).bind(u.role,u.role).all();
+                `).bind(u.role,u.role,u.role,u.role).all();
 
                 return json({
                     users: result.results
                 });
             }
 
-            if (method === 'POST' && ['/api/users/role','/api/users/block','/api/users/restore'].includes(path)) {
+            if (method === 'POST' && ['/api/users/role','/api/users/block','/api/users/restore','/api/users/delete'].includes(path)) {
                 const body = await req.json().catch(() => null);
                 const id = body?.discord_id;
                 if (typeof id !== 'string' || !/^\d+$/.test(id) || id === u.discord_id || id === env.CURATOR_ID) return json({error:'Недопустимый сотрудник'},400);
@@ -916,8 +916,20 @@ export default {
                     const revoke = env.DB.prepare(`DELETE FROM sessions WHERE discord_id=? AND EXISTS (SELECT 1 FROM users WHERE discord_id=? AND is_blocked=1)`).bind(id,id);
                     [result] = await env.DB.batch([update,revoke]);
                 } else {
-                    if (u.role !== 'Curator') return json({error:'Нет полномочий'},403);
-                    result = await env.DB.prepare(`UPDATE users SET is_blocked=0, blocked_at=NULL, blocked_by=NULL WHERE discord_id=? AND is_blocked=1 AND role!='Curator' AND ${actor}`).bind(id,u.discord_id,u.discord_id === env.CURATOR_ID ? 'Curator' : u.role).run();
+                    const permitted = {Curator:['Head','Dep','INTS','Pending'],Head:['Dep','INTS'],Dep:['INTS']}[u.role] || [];
+                    if (!permitted.length) return json({error:'Нет полномочий'},403);
+                    const placeholders = permitted.map(()=>'?').join(',');
+                    const guard = `discord_id=? AND is_blocked=1 AND role IN (${placeholders}) AND ${actor}`;
+                    const args = [id,...permitted,u.discord_id,u.discord_id === env.CURATOR_ID ? 'Curator' : u.role];
+                    if (path === '/api/users/delete') {
+                        if (body.confirm !== true) return json({error:'Подтвердите удаление'},400);
+                        const clear = env.DB.prepare(`UPDATE users SET assigned_by=NULL WHERE assigned_by=? AND EXISTS (SELECT 1 FROM users WHERE ${guard})`).bind(id,...args);
+                        const remove = env.DB.prepare(`DELETE FROM users WHERE ${guard}`).bind(...args);
+                        const results = await env.DB.batch([clear,remove]);
+                        result = results[1];
+                    } else {
+                        result = await env.DB.prepare(`UPDATE users SET is_blocked=0, blocked_at=NULL, blocked_by=NULL WHERE ${guard}`).bind(...args).run();
+                    }
                 }
                 return result.meta.changes ? json({ok:true}) : json({error:'Нет полномочий или сотрудник недоступен'},403);
             }
