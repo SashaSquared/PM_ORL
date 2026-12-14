@@ -334,7 +334,7 @@ export default {
 
                 return json({
                     service: 'PM OS',
-                    version: '1.7.1',
+                    version: '1.7.2',
                     status: 'ok',
                     database: 'connected',
 
@@ -822,15 +822,20 @@ export default {
                 const db=env.DB;
                 const visible="( ?='Curator' OR e.audience='all' OR (e.audience='managers' AND ? IN ('Head','Dep')) OR e.target=? ) AND (e.created_at >= (SELECT created_at FROM users WHERE discord_id=?) OR ?='Curator')";
                 const args=[u.role,u.role,u.discord_id,u.discord_id,u.role];
+                // Completed requests no longer belong to the active inbox.
+                const active=visible+" AND (e.title<>'Новая заявка' OR EXISTS(SELECT 1 FROM users x WHERE x.discord_id=e.target AND x.role='Pending' AND x.is_blocked=0)) AND (e.title<>'На согласовании' OR EXISTS(SELECT 1 FROM regulation_proposals p WHERE p.item_id=e.detail AND p.author_id=e.target AND p.created_at=e.created_at AND p.status='pending')) AND NOT (e.title='Решение по согласованию' AND EXISTS(SELECT 1 FROM regulation_proposals p WHERE p.item_id || ' · ' || p.status=e.detail AND p.author_id=e.target AND p.reviewed_at=e.created_at AND p.reviewed_by=?))";
+                const activeArgs=[...args,u.discord_id];
                 if(method==='POST') {
                     const b=await req.json().catch(()=>null);
                     if(!b || (b.all!==true && !Number.isSafeInteger(b.id)))return json({error:'Invalid request'},400);
-                    await db.prepare('INSERT OR IGNORE INTO notification_reads(discord_id,event_id) SELECT ?,e.id FROM notification_events e WHERE '+visible+(b.all===true?'':' AND e.id=?')).bind(u.discord_id,...args,...(b.all===true?[]:[b.id])).run();
+                    const scope=typeof b.app==='string'?' AND e.app=?':'';
+                    await db.prepare('INSERT OR IGNORE INTO notification_reads(discord_id,event_id) SELECT ?,e.id FROM notification_events e WHERE '+visible+scope+(b.all===true?'':' AND e.id=?')).bind(u.discord_id,...args,...(scope?[b.app]:[]),...(b.all===true?[]:[b.id])).run();
                     return json({ok:true});
                 }
                 if(method!=='GET')return json({error:'Method not allowed'},405);
-                const rows=await db.prepare('SELECT e.id,e.app,e.title,e.detail,e.created_at,CASE WHEN r.event_id IS NULL THEN 0 ELSE 1 END AS read FROM notification_events e LEFT JOIN notification_reads r ON r.event_id=e.id AND r.discord_id=? WHERE '+visible+' ORDER BY e.id DESC LIMIT 100').bind(u.discord_id,...args).all();
-                const counts=await db.prepare('SELECT e.app,COUNT(*) AS total FROM notification_events e WHERE '+visible+' AND NOT EXISTS(SELECT 1 FROM notification_reads r WHERE r.event_id=e.id AND r.discord_id=?) GROUP BY e.app').bind(...args,u.discord_id).all();
+                const unread=active+' AND NOT EXISTS(SELECT 1 FROM notification_reads r WHERE r.event_id=e.id AND r.discord_id=?)';
+                const rows=await db.prepare('SELECT e.id,e.app,e.title,e.detail,e.created_at,0 AS read FROM notification_events e WHERE '+unread+' ORDER BY e.id DESC LIMIT 100').bind(...activeArgs,u.discord_id).all();
+                const counts=await db.prepare('SELECT e.app,COUNT(*) AS total FROM notification_events e WHERE '+unread+' GROUP BY e.app').bind(...activeArgs,u.discord_id).all();
                 const tasks={};
                 if(['Curator','Head','Dep'].includes(u.role)) tasks.employees=(await db.prepare("SELECT COUNT(*) AS n FROM users WHERE role='Pending' AND is_blocked=0").first()).n;
                 if(u.role==='Curator') tasks.regulation=(await db.prepare("SELECT COUNT(*) AS n FROM regulation_proposals WHERE status='pending'").first()).n;
