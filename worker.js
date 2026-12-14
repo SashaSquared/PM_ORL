@@ -4,8 +4,6 @@
    Created by A & A Mercury
    ========================================= */
 
-// Роли сотрудников
-
 const roles = [
     'Pending',
     'INTS',
@@ -13,8 +11,6 @@ const roles = [
     'Head',
     'Curator'
 ];
-
-// Права доступа к приложениям
 
 const appPermissions = {
     '/apps/calculator.html': [
@@ -60,16 +56,12 @@ async function hash(s) {
 const cookie = (name, value, age) =>
     `${name}=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${age}`;
 
-// Заголовки безопасности
-
 const headers = {
     'Cache-Control': 'no-store',
     'Referrer-Policy': 'no-referrer',
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'SAMEORIGIN'
 };
-
-// JSON-ответ
 
 const json = (data, status = 200) =>
     Response.json(data, { status, headers });
@@ -104,15 +96,13 @@ function readCookie(req, name) {
         ?.slice(name.length + 1) || '';
 }
 
-// Проверка доступа к приложению
+// Проверка доступа к приложениям
 
 function canAccess(path, role) {
 
     return Object.hasOwn(appPermissions, path)
         && appPermissions[path].includes(role);
 }
-
-// Определение адреса приложения
 
 function getAppPath(path) {
 
@@ -132,6 +122,36 @@ function getAppPath(path) {
     }
 
     return null;
+}
+
+// Проверка игрового имени
+
+function normalizeGameName(value) {
+
+    if (typeof value !== 'string') {
+        return null;
+    }
+
+    const name = value
+        .normalize('NFC')
+        .trim()
+        .replace(/\s+/g, ' ');
+
+    if (name.length < 3 || name.length > 64) {
+        return null;
+    }
+
+    // Имя и фамилия латинскими буквами.
+    // Допускаются дефисы и апострофы.
+
+    const pattern =
+        /^[A-Za-z]+(?:[-'][A-Za-z]+)*(?: [A-Za-z]+(?:[-'][A-Za-z]+)*)+$/;
+
+    if (!pattern.test(name)) {
+        return null;
+    }
+
+    return name;
 }
 
 // Выдача файлов планшета
@@ -177,8 +197,11 @@ async function current(req, env) {
             u.discord_id,
             u.username,
             u.display_name,
+            u.game_name,
             u.avatar,
-            u.role
+            u.role,
+            u.created_at,
+            u.last_login
         FROM sessions s
         JOIN users u
             ON u.discord_id = s.discord_id
@@ -206,6 +229,87 @@ async function current(req, env) {
     return u;
 }
 
+// Страница запрета доступа
+
+function forbiddenPage() {
+
+    return new Response(`
+        <!DOCTYPE html>
+        <html lang="ru">
+        <head>
+            <meta charset="UTF-8">
+            <meta name="viewport"
+                  content="width=device-width, initial-scale=1.0">
+
+            <title>PM OS — Доступ запрещён</title>
+
+            <style>
+                body {
+                    margin: 0;
+                    min-height: 100vh;
+                    display: grid;
+                    place-items: center;
+                    background: #0b1728;
+                    color: #eef4ff;
+                    font-family: Arial, sans-serif;
+                    text-align: center;
+                }
+
+                main {
+                    padding: 30px;
+                }
+
+                h1 {
+                    color: #d3b77d;
+                }
+
+                p {
+                    color: #a4b5c9;
+                    line-height: 1.7;
+                }
+
+                a {
+                    display: inline-block;
+                    padding: 12px 24px;
+                    margin-top: 15px;
+                    color: #d3b77d;
+                    border: 1px solid #d3b77d;
+                    border-radius: 10px;
+                    text-decoration: none;
+                }
+            </style>
+        </head>
+
+        <body>
+            <main>
+
+                <div style="font-size:48px">
+                    🔒
+                </div>
+
+                <h1>Доступ запрещён</h1>
+
+                <p>
+                    Ваша должность не предусматривает
+                    доступ к данному приложению.
+                </p>
+
+                <a href="/" target="_top">
+                    Рабочий стол
+                </a>
+
+            </main>
+        </body>
+        </html>
+    `, {
+        status: 403,
+        headers: {
+            ...headers,
+            'Content-Type': 'text/html; charset=utf-8'
+        }
+    });
+}
+
 /* =========================================
    ОСНОВНОЙ СЕРВЕР PM OS
    ========================================= */
@@ -224,7 +328,7 @@ export default {
                 method === 'GET' || method === 'HEAD';
 
             /* =================================
-               ПРОВЕРКА РАБОТОСПОСОБНОСТИ
+               ПРОВЕРКА СЕРВЕРА
                ================================= */
 
             if (path === '/health' && method === 'GET') {
@@ -233,8 +337,13 @@ export default {
                     'SELECT COUNT(*) AS n FROM roles'
                 ).first();
 
+                const columns = await env.DB.prepare(
+                    'PRAGMA table_info(users)'
+                ).all();
+
                 return json({
                     service: 'PM OS',
+                    version: '1.1.0',
                     status: 'ok',
                     database: 'connected',
 
@@ -245,7 +354,11 @@ export default {
                         env.CURATOR_ID
                     ),
 
-                    assets: !!env.ASSETS
+                    assets: !!env.ASSETS,
+
+                    game_profile: columns.results.some(
+                        column => column.name === 'game_name'
+                    )
                 });
             }
 
@@ -293,12 +406,11 @@ export default {
                     state !== url.searchParams.get('state') ||
                     !url.searchParams.get('code')
                 ) {
+
                     return redirect('/login', [
                         cookie('pm_state', '', 0)
                     ]);
                 }
-
-                // Получение токена Discord
 
                 const tokenResponse = await fetch(
                     'https://discord.com/api/v10/oauth2/token',
@@ -321,14 +433,13 @@ export default {
                 );
 
                 if (!tokenResponse.ok) {
+
                     return json({
                         error: 'Discord token exchange failed'
                     }, 502);
                 }
 
                 const token = await tokenResponse.json();
-
-                // Получение профиля Discord
 
                 const profileResponse = await fetch(
                     'https://discord.com/api/v10/users/@me',
@@ -341,6 +452,7 @@ export default {
                 );
 
                 if (!profileResponse.ok) {
+
                     return json({
                         error: 'Discord profile request failed'
                     }, 502);
@@ -349,12 +461,11 @@ export default {
                 const p = await profileResponse.json();
 
                 if (!p.id || !p.username) {
+
                     return json({
                         error: 'Invalid Discord profile'
                     }, 502);
                 }
-
-                // Назначение начальной роли
 
                 const role = p.id === env.CURATOR_ID
                     ? 'Curator'
@@ -368,7 +479,8 @@ export default {
                 const oldSession =
                     readCookie(req, 'pm_session');
 
-                // Сохранение пользователя
+                // Игровое имя при повторном входе
+                // не изменяется и не удаляется.
 
                 const statements = [
 
@@ -408,8 +520,6 @@ export default {
                         role
                     ),
 
-                    // Удаление просроченных сессий
-
                     env.DB.prepare(`
                         DELETE FROM sessions
                         WHERE expires_at <= ?
@@ -417,8 +527,6 @@ export default {
                         Math.floor(Date.now() / 1000)
                     )
                 ];
-
-                // Удаление предыдущей сессии браузера
 
                 if (/^[a-f0-9]{64}$/.test(oldSession)) {
 
@@ -431,8 +539,6 @@ export default {
                         )
                     );
                 }
-
-                // Создание новой сессии
 
                 statements.push(
 
@@ -460,7 +566,7 @@ export default {
             }
 
             /* =================================
-               ПРОВЕРКА ТЕКУЩЕЙ СЕССИИ
+               ПРОВЕРКА СЕССИИ
                ================================= */
 
             const u = await current(req, env);
@@ -502,19 +608,9 @@ export default {
                 )
             ) {
 
-                // Пользователь не авторизован
-
-                if (!u) {
+                if (!u || u.role === 'Pending') {
                     return redirect('/login');
                 }
-
-                // Пользователь ожидает должность
-
-                if (u.role === 'Pending') {
-                    return redirect('/login');
-                }
-
-                // Пользователь имеет доступ
 
                 return serveAsset(
                     req,
@@ -539,88 +635,14 @@ export default {
                 const appPath = getAppPath(path);
 
                 if (!appPath) {
+
                     return json({
                         error: 'Application not found'
                     }, 404);
                 }
 
                 if (!canAccess(appPath, u.role)) {
-
-                    return new Response(
-                        `<!DOCTYPE html>
-                        <html lang="ru">
-                        <head>
-                            <meta charset="UTF-8">
-                            <meta name="viewport"
-                                  content="width=device-width, initial-scale=1.0">
-                            <title>PM OS — Доступ запрещён</title>
-                            <style>
-                                body {
-                                    margin: 0;
-                                    min-height: 100vh;
-                                    display: grid;
-                                    place-items: center;
-                                    background: #0b1728;
-                                    color: #eef4ff;
-                                    font-family: Arial, sans-serif;
-                                    text-align: center;
-                                }
-
-                                main {
-                                    padding: 30px;
-                                }
-
-                                h1 {
-                                    color: #d3b77d;
-                                }
-
-                                p {
-                                    color: #a4b5c9;
-                                    line-height: 1.7;
-                                }
-
-                                a {
-                                    display: inline-block;
-                                    padding: 12px 24px;
-                                    margin-top: 15px;
-                                    color: #d3b77d;
-                                    border: 1px solid #d3b77d;
-                                    border-radius: 10px;
-                                    text-decoration: none;
-                                }
-                            </style>
-                        </head>
-
-                        <body>
-                            <main>
-                                <div style="font-size:48px">
-                                    🔒
-                                </div>
-
-                                <h1>Доступ запрещён</h1>
-
-                                <p>
-                                    Ваша должность не предусматривает
-                                    доступ к данному приложению.
-                                </p>
-
-                                <a href="/" target="_top">
-                                    Рабочий стол
-                                </a>
-                            </main>
-                        </body>
-                        </html>`,
-
-                        {
-                            status: 403,
-
-                            headers: {
-                                ...headers,
-                                'Content-Type':
-                                    'text/html; charset=utf-8'
-                            }
-                        }
-                    );
+                    return forbiddenPage();
                 }
 
                 return serveAsset(
@@ -635,9 +657,20 @@ export default {
                ================================= */
 
             if (!u) {
+
                 return json({
                     error: 'Unauthorized'
                 }, 401);
+            }
+
+            if (
+                method === 'POST' &&
+                req.headers.get('Origin') !== url.origin
+            ) {
+
+                return json({
+                    error: 'Invalid origin'
+                }, 403);
             }
 
             /* =================================
@@ -650,7 +683,11 @@ export default {
             ) {
 
                 return json({
+
                     user: u,
+
+                    profile_completed:
+                        !!normalizeGameName(u.game_name),
 
                     apps: {
 
@@ -678,17 +715,62 @@ export default {
             }
 
             /* =================================
-               ЗАЩИТА POST-ЗАПРОСОВ
+               ИЗМЕНЕНИЕ ИГРОВОГО ИМЕНИ
                ================================= */
 
             if (
-                method === 'POST' &&
-                req.headers.get('Origin') !== url.origin
+                path === '/api/profile' &&
+                method === 'POST'
             ) {
 
+                let b;
+
+                try {
+
+                    b = await req.json();
+
+                } catch {
+
+                    return json({
+                        error: 'Некорректный запрос'
+                    }, 400);
+                }
+
+                const gameName =
+                    normalizeGameName(b?.game_name);
+
+                if (!gameName) {
+
+                    return json({
+
+                        error:
+                            'Укажите имя и фамилию персонажа латинскими буквами. От 3 до 64 символов.'
+
+                    }, 400);
+                }
+
+                // Сотрудник может изменить только
+                // собственное игровое имя.
+
+                await env.DB.prepare(`
+                    UPDATE users
+                    SET game_name = ?
+                    WHERE discord_id = ?
+                `).bind(
+                    gameName,
+                    u.discord_id
+                ).run();
+
                 return json({
-                    error: 'Invalid origin'
-                }, 403);
+
+                    ok: true,
+
+                    message: 'Игровое имя сохранено',
+
+                    game_name: gameName,
+
+                    profile_completed: true
+                });
             }
 
             /* =================================
@@ -735,6 +817,7 @@ export default {
                         discord_id,
                         username,
                         display_name,
+                        game_name,
                         avatar,
                         role,
                         created_at,
@@ -779,8 +862,6 @@ export default {
                     }, 400);
                 }
 
-                // Защита Curator
-
                 if (
                     !b ||
                     typeof b.discord_id !== 'string' ||
@@ -795,8 +876,6 @@ export default {
                     }, 400);
                 }
 
-                // Ограничения для Head
-
                 if (
                     u.role === 'Head' &&
                     !['Pending', 'INTS', 'Dep'].includes(b.role)
@@ -806,8 +885,6 @@ export default {
                         error: 'Forbidden'
                     }, 403);
                 }
-
-                // Обновление должности
 
                 const result = await env.DB.prepare(`
                     UPDATE users
@@ -871,4 +948,3 @@ export default {
         }
     }
 };
-// PM OS — Production deployment
