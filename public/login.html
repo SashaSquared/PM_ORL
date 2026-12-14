@@ -313,7 +313,7 @@ h2 {
 
         <h2 id="username"></h2>
 
-        <div class="pending">
+        <div id="testRoles" hidden style="padding:8px; border:1px solid #bca577; border-radius:8px; color:inherit; font-size:12px;">🧪 Тест роли <select aria-label="Тестовая роль" onchange="switchTestRole(this.value)" style="background:#15243c;color:#f1dfb5;border:1px solid #bca577;padding:6px;border-radius:6px;"><option>Curator</option><option>Head</option><option>Dep</option><option>INTS</option><option>Pending</option></select></div><div class="pending">
             ● PENDING
         </div>
 
@@ -395,6 +395,7 @@ async function checkSession() {
 
         const data = await response.json();
         const user = data.user;
+        showTestRoles(data);
 
         if (user.role === 'Pending') {
 
@@ -455,6 +456,14 @@ checkSession();
      window.top.location.replace('/login');
    } catch { alert('Не удалось выйти. Попробуйте снова.'); }
  }));
+</script>
+<script>
+async function switchTestRole(role){
+  try { const r=await fetch('/api/test-role',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({role})}); if(!r.ok) throw Error(); location.replace('/'); } catch { alert('Не удалось переключить роль'); }
+}
+function showTestRoles(data){
+ const el=document.getElementById('testRoles'); if(!data.can_test_roles){el.hidden=true;return;} el.hidden=false; el.querySelector('select').value=data.user.role;
+}
 </script>
 </body>
 </html>
