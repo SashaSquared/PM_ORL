@@ -3,7 +3,7 @@ function canEditReport(u,r){return ['Curator','Head','Dep'].includes(u.role)|| (
 function canDeleteReport(u,r){return ['Curator','Head','Dep'].includes(u.role)||(u.role==='INTS'&&r.report_type==='main');}
 
 /* =========================================
-   PM OS — SERVER API v1.4.5
+   PM OS — SERVER API v1.6.0
    Created by A & A Mercury
    ========================================= */
 
@@ -12,6 +12,7 @@ const roles = [
 ];
 
 const appPermissions = {
+    '/apps/regulation.html': ['Curator','Head','Dep','INTS'],
     '/apps/weekly-reports.html': ['Curator','Head','Dep','INTS'],
     '/apps/calculator.html': [
         'Curator', 'Head', 'Dep', 'INTS'
@@ -333,7 +334,7 @@ export default {
 
                 return json({
                     service: 'PM OS',
-                    version: '1.4.5',
+                    version: '1.6.0',
                     status: 'ok',
                     database: 'connected',
 
@@ -698,6 +699,7 @@ export default {
                     profile_completed: completed,
 
                     apps: {
+                        regulation: completed && canAccess('/apps/regulation.html',u.role),
                         weeklyReports: completed && canAccess('/apps/weekly-reports.html', u.role),
 
                         calculator:
@@ -814,6 +816,58 @@ export default {
                 }, 403);
             }
 
+
+            if (path === '/api/regulation') {
+                if (!canAccess('/apps/regulation.html',u.role)) return json({error:'Нет доступа'},403);
+                const editor=['Curator','Head'].includes(u.role), curator=u.role==='Curator';
+                const db=env.DB;
+                if(method==='GET') {
+                    const items=await db.prepare('SELECT * FROM regulation_items ORDER BY sort_order').all();
+                    const favorites=await db.prepare('SELECT item_id FROM regulation_favorites WHERE discord_id=?').bind(u.discord_id).all();
+                    const proposals=editor?await db.prepare('SELECT * FROM regulation_proposals WHERE status=\'pending\' AND (?=1 OR author_id=?) ORDER BY id DESC').bind(curator?1:0,u.discord_id).all():{results:[]};
+                    const id=url.searchParams.get('history');
+                    const history=id?await db.prepare('SELECT * FROM regulation_history WHERE item_id=? ORDER BY revision DESC').bind(id).all():{results:[]};
+                    return json({items:items.results,favorites:favorites.results.map(x=>x.item_id),proposals:proposals.results,history:history.results,editor,curator});
+                }
+                if(method!=='POST') return json({error:'Method not allowed'},405);
+                const b=await req.json().catch(()=>null);
+                if(!b) return json({error:'Некорректный запрос'},400);
+                if(b.action==='favorite') {
+                    if(typeof b.item_id!=='string'||typeof b.enabled!=='boolean')return json({error:'Некорректный запрос'},400);
+                    if(b.enabled) await db.prepare('INSERT OR IGNORE INTO regulation_favorites(discord_id,item_id) SELECT ?,item_id FROM regulation_items WHERE item_id=?').bind(u.discord_id,b.item_id).run();
+                    else await db.prepare('DELETE FROM regulation_favorites WHERE discord_id=? AND item_id=?').bind(u.discord_id,b.item_id).run();
+                    return json({ok:true});
+                }
+                if(!editor)return json({error:'Нет полномочий'},403);
+                if(b.action==='reject') {
+                    if(!curator)return json({error:'Нет полномочий'},403);
+                    const r=await db.prepare("UPDATE regulation_proposals SET status='rejected',reviewed_at=CURRENT_TIMESTAMP,reviewed_by=? WHERE id=? AND status='pending'").bind(u.discord_id,b.id).run();
+                    return r.meta.changes?json({ok:true}):json({error:'Предложение уже рассмотрено'},409);
+                }
+                let itemId=b.item_id, revision=b.revision, body=b.body, author=u.discord_id, proposal=null;
+                if(b.action==='approve') {
+                    if(!curator)return json({error:'Нет полномочий'},403);
+                    proposal=await db.prepare("SELECT * FROM regulation_proposals WHERE id=? AND status='pending'").bind(b.id).first();
+                    if(!proposal)return json({error:'Предложение уже рассмотрено'},409);
+                    itemId=proposal.item_id;revision=proposal.base_revision;body=proposal.body;author=proposal.author_id;
+                } else if(b.action==='restore') {
+                    if(!curator)return json({error:'Нет полномочий'},403);
+                    const h=await db.prepare('SELECT body FROM regulation_history WHERE item_id=? AND revision=?').bind(itemId,b.old_revision).first();
+                    if(!h)return json({error:'Редакция не найдена'},404);body=h.body;
+                } else if(b.action!=='edit')return json({error:'Неизвестное действие'},400);
+                if(typeof itemId!=='string'||!Number.isInteger(revision)||typeof body!=='string'||!body.trim()||body.length>20000)return json({error:'Проверьте текст и редакцию'},400);
+                body=body.trim();
+                if(!curator){
+                    const r=await db.prepare('INSERT INTO regulation_proposals(item_id,base_revision,body,author_id,author_name) SELECT item_id,revision,?,?,? FROM regulation_items WHERE item_id=? AND revision=?').bind(body,u.discord_id,u.game_name,itemId,revision).run();
+                    return r.meta.changes?json({ok:true}):json({error:'Редакция изменилась, обновите страницу'},409);
+                }
+                const guard=proposal?" AND EXISTS (SELECT 1 FROM regulation_proposals WHERE id=? AND status='pending')":'';
+                const args=proposal?[proposal.id]:[];
+                const statements=[db.prepare('INSERT OR IGNORE INTO regulation_history(item_id,revision,body,author_id,published_by,published_at) SELECT item_id,revision,body,updated_by,updated_by,updated_at FROM regulation_items WHERE item_id=? AND revision=?'+guard).bind(itemId,revision,...args),db.prepare('INSERT INTO regulation_history(item_id,revision,body,author_id,published_by) SELECT item_id,revision+1,?,?,? FROM regulation_items WHERE item_id=? AND revision=?'+guard).bind(body,author,u.discord_id,itemId,revision,...args),db.prepare('UPDATE regulation_items SET body=?,revision=revision+1,updated_by=?,updated_at=CURRENT_TIMESTAMP WHERE item_id=? AND revision=?'+guard).bind(body,author,itemId,revision,...args)];
+                if(proposal)statements.push(db.prepare("UPDATE regulation_proposals SET status='approved',reviewed_at=CURRENT_TIMESTAMP,reviewed_by=? WHERE id=? AND status='pending' AND changes()=1").bind(u.discord_id,proposal.id));
+                const results=await db.batch(statements);
+                return results[2].meta.changes?json({ok:true}):json({error:'Редакция изменилась, обновите страницу'},409);
+            }
 
             if (path === '/api/weekly-reports') {
                 if (!canAccess('/apps/weekly-reports.html',u.role)) return json({error:'Нет доступа'},403);
