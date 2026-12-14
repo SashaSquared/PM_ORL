@@ -26,7 +26,7 @@ authorize();setInterval(authorize,15000);
  const label=document.createElement('label');label.textContent='Отчётная неделя (понедельник): ';
  const date=document.createElement('input');date.type='date';date.required=true;label.append(date);
  const button=document.createElement('button');button.type='button';button.textContent='💾 Сохранить отчёт';
- const status=document.createElement('span');status.setAttribute('role','status');panel.append(label,button,status);copy.parentElement.insertAdjacentElement('afterend',panel);
+ const status=document.createElement('span');status.setAttribute('role','status');panel.append(label,button,status);copy.insertAdjacentElement('afterend',panel);
  function monday(v){const d=new Date(v+'T00:00:00Z');if(!Number.isFinite(d.getTime()))return '';d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);return d.toISOString().slice(0,10)}
  date.value=monday(new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Moscow'}));date.onchange=()=>{if(date.value)date.value=monday(date.value)};
  function sync(){panel.hidden=!weekly();panel.style.display=panel.hidden?'none':'flex'}
