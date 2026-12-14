@@ -334,7 +334,7 @@ export default {
 
                 return json({
                     service: 'PM OS',
-                    version: '1.7.0',
+                    version: '1.7.1',
                     status: 'ok',
                     database: 'connected',
 
