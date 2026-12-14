@@ -1,54 +1,390 @@
 
-<section style="
-    margin:24px auto;
-    padding:24px;
-    max-width:900px;
-    border:1px solid #bca57766;
-    border-radius:18px;
-    background:#bca5770a;
-">
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 
-    <h2 style="margin-top:0">
-        👤 Игровой профиль
-    </h2>
+<title>Настройки PM OS</title>
 
-    <p id="settingsGameName">
+<style>
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: clamp(20px, 4vw, 48px);
+    font: 16px system-ui, sans-serif;
+    background: #14283f;
+    color: #eaf3ff;
+
+    --muted: #a3b9d1;
+    --line: #ffffff25;
+    --card: #ffffff09;
+}
+
+body.light {
+    background: #e5eff9;
+    color: #18344e;
+
+    --muted: #46627d;
+    --line: #18344e25;
+    --card: #ffffff80;
+}
+
+h1 {
+    font-size: 30px;
+    margin: 0 0 8px;
+}
+
+p {
+    color: var(--muted);
+}
+
+section {
+    max-width: 900px;
+    margin-top: 30px;
+    padding: 24px;
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    background: var(--card);
+}
+
+h2 {
+    font-size: 19px;
+    margin: 0;
+}
+
+.choices {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    margin-top: 24px;
+}
+
+button {
+    font: inherit;
+    color: inherit;
+    background: var(--card);
+    border: 2px solid var(--line);
+    border-radius: 20px;
+    padding: 15px;
+    cursor: pointer;
+    text-align: left;
+    transition: transform .2s, border .2s;
+}
+
+button:hover {
+    transform: translateY(-3px);
+}
+
+button[aria-pressed=true] {
+    border-color: #559bd2;
+}
+
+button:focus-visible {
+    outline: 2px solid #559bd2;
+    outline-offset: 3px;
+}
+
+.preview {
+    height: 110px;
+    border-radius: 12px;
+    padding: 12px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.preview span {
+    border-radius: 8px;
+    background: #ffffff30;
+}
+
+.dark {
+    background: linear-gradient(
+        135deg, #07101f, #35668c
+    );
+}
+
+.bright {
+    background: linear-gradient(
+        135deg, #f5f9ff, #cbdff0
+    );
+}
+
+.bright span {
+    background: #ffffffb0;
+}
+
+.preview span:first-child {
+    grid-column: 1/-1;
+}
+
+.label {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.mark {
+    visibility: hidden;
+}
+
+button[aria-pressed=true] .mark {
+    visibility: visible;
+}
+
+/* Игровой профиль */
+
+.profile-section {
+    border-color: #bca57766;
+    background: #bca5770a;
+}
+
+.profile-link {
+    display: inline-block;
+    margin-top: 16px;
+    padding: 12px 20px;
+    border-radius: 10px;
+    background: linear-gradient(
+        135deg, #e0c58e, #b99a5c
+    );
+    color: #101b2a;
+    text-decoration: none;
+    font-weight: 600;
+    transition: transform .2s;
+}
+
+.profile-link:hover {
+    transform: translateY(-2px);
+}
+
+@media(max-width: 480px) {
+
+    section {
+        padding: 14px;
+    }
+
+    .choices {
+        gap: 8px;
+    }
+
+    button {
+        padding: 8px;
+    }
+
+    .preview {
+        height: 75px;
+    }
+}
+
+@media(prefers-reduced-motion: reduce) {
+
+    button, .profile-link {
+        transition: none;
+    }
+}
+
+</style>
+</head>
+
+<body>
+
+<h1>⚙️ Настройки</h1>
+
+<p>Персонализация рабочего планшета PM OS</p>
+
+<!-- Настройки оформления -->
+
+<section>
+
+    <h2>🎨 Оформление</h2>
+
+    <p>Выбери цветовую тему планшета.</p>
+
+    <div class="choices">
+
+        <button data-theme="light"
+                aria-pressed="false">
+
+            <div class="preview bright">
+                <span></span>
+                <span></span>
+                <span></span>
+            </div>
+
+            <div class="label">
+                <span>☀️ Светлая</span>
+                <span class="mark">✓</span>
+            </div>
+
+        </button>
+
+        <button data-theme="dark"
+                aria-pressed="false">
+
+            <div class="preview dark">
+                <span></span>
+                <span></span>
+                <span></span>
+            </div>
+
+            <div class="label">
+                <span>🌙 Тёмная</span>
+                <span class="mark">✓</span>
+            </div>
+
+        </button>
+
+    </div>
+
+    <p id="status" aria-live="polite"></p>
+
+</section>
+
+<!-- Игровой профиль -->
+
+<section class="profile-section">
+
+    <h2>👤 Игровой профиль</h2>
+
+    <p>Имя и фамилия вашего персонажа</p>
+
+    <strong id="settingsGameName">
         Загрузка игрового имени...
-    </p>
+    </strong>
 
-    <a href="/profile"
-       target="_top"
-       style="
-           display:inline-block;
-           margin-top:16px;
-           padding:12px 20px;
-           border-radius:10px;
-           background:linear-gradient(135deg,#e0c58e,#b99a5c);
-           color:#101b2a;
-           text-decoration:none;
-           font-weight:600;
-       ">
-        ✏️ Изменить игровое имя
-    </a>
+    <div>
+
+        <a href="/profile"
+           target="_top"
+           class="profile-link">
+
+            ✏️ Изменить игровое имя
+
+        </a>
+
+    </div>
 
 </section>
 
 <script>
 
-(async function(){
+/* =========================================
+   УПРАВЛЕНИЕ ЦВЕТОВОЙ ТЕМОЙ
+   ========================================= */
 
-    const output =
-        document.getElementById('settingsGameName');
+function apply(theme, notify = false) {
 
-    try{
+    document.body.classList.toggle(
+        'light',
+        theme === 'light'
+    );
 
-        const response = await fetch('/api/me',{
-            credentials:'same-origin',
-            cache:'no-store'
+    document.querySelectorAll(
+        'button[data-theme]'
+    ).forEach(button => {
+
+        button.setAttribute(
+            'aria-pressed',
+            String(button.dataset.theme === theme)
+        );
+
+    });
+
+    document.getElementById('status').textContent =
+        theme === 'light'
+        ? 'Выбрана светлая тема'
+        : 'Выбрана тёмная тема';
+
+    if (notify) {
+
+        try {
+
+            localStorage.setItem(
+                'pm-theme',
+                theme
+            );
+
+        } catch (error) {}
+
+        if (parent !== window) {
+
+            parent.postMessage({
+
+                type: 'pm-theme',
+                theme: theme
+
+            }, location.origin);
+
+        }
+    }
+}
+
+let theme = 'dark';
+
+try {
+
+    if (
+        localStorage.getItem('pm-theme') === 'light'
+    ) {
+
+        theme = 'light';
+
+    }
+
+} catch (error) {}
+
+apply(theme);
+
+document.querySelectorAll(
+    'button[data-theme]'
+).forEach(button => {
+
+    button.onclick = () => {
+
+        apply(button.dataset.theme, true);
+
+    };
+
+});
+
+/* =========================================
+   ЗАГРУЗКА ИГРОВОГО ПРОФИЛЯ
+   ========================================= */
+
+async function loadGameProfile() {
+
+    const output = document.getElementById(
+        'settingsGameName'
+    );
+
+    try {
+
+        const response = await fetch('/api/me', {
+
+            credentials: 'same-origin',
+            cache: 'no-store'
+
         });
 
-        if(!response.ok){
-            throw new Error();
+        if (response.status === 401) {
+
+            window.top.location.href = '/login';
+
+            return;
+        }
+
+        if (!response.ok) {
+
+            throw new Error(
+                'Ошибка загрузки профиля'
+            );
+
         }
 
         const data = await response.json();
@@ -56,12 +392,17 @@
         output.textContent =
             data.user.game_name || 'Имя не указано';
 
-    }catch(error){
+    } catch (error) {
 
         output.textContent =
             'Не удалось загрузить профиль.';
-    }
 
-})();
+    }
+}
+
+loadGameProfile();
 
 </script>
+
+</body>
+</html>
