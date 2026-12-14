@@ -991,6 +991,11 @@ applyOSTheme();window.addEventListener('storage',e=>{if(e.key==='pm-theme')apply
         // ============================================================
         //  СОХРАНЕНИЕ СОСТОЯНИЯ
         // ============================================================
+        let storageKey = null;
+        let initialized = false;
+        function escapeHtml(value) {
+            return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        }
         let saveTimeout = null;
         let lastSavedState = '';
 
@@ -1044,13 +1049,14 @@ applyOSTheme();window.addEventListener('storage',e=>{if(e.key==='pm-theme')apply
         }
 
         function saveState() {
+            if (!initialized || !storageKey) return;
             const state = captureState();
             const stateStr = JSON.stringify(state);
 
             if (stateStr === lastSavedState) return;
 
             try {
-                localStorage.setItem('pmCalculatorState', stateStr);
+                localStorage.setItem(storageKey, stateStr);
                 lastSavedState = stateStr;
                 updateSaveStatus('💾 Сохранено');
             } catch (e) {
@@ -1225,8 +1231,8 @@ applyOSTheme();window.addEventListener('storage',e=>{if(e.key==='pm-theme')apply
             let html = '';
 
             html += `<div class="report-header">
-                    <div class="name">${fullname.value || '—'}</div>
-                    <div class="static">${staticId.value ? 'Статик: ' + staticId.value : '—'}</div>
+                    <div class="name">${escapeHtml(fullname.value || '—')}</div>
+                    <div class="static">${escapeHtml(staticId.value ? 'Статик: ' + staticId.value : '—')}</div>
                 </div>`;
 
             if (isWeek) {
@@ -1314,7 +1320,7 @@ applyOSTheme();window.addEventListener('storage',e=>{if(e.key==='pm-theme')apply
 
             const remarksText = remarks.value.trim();
             if (remarksText) {
-                html += `<div class="report-remarks"><strong>📝 Замечания:</strong> ${remarksText}</div>`;
+                html += `<div class="report-remarks"><strong>📝 Замечания:</strong> ${escapeHtml(remarksText)}</div>`;
             }
 
             visualReport.innerHTML = html;
@@ -1549,7 +1555,7 @@ applyOSTheme();window.addEventListener('storage',e=>{if(e.key==='pm-theme')apply
         // ============================================================
         function loadSavedState() {
             try {
-                const saved = localStorage.getItem('pmCalculatorState');
+                const saved = localStorage.getItem(storageKey);
                 if (saved) {
                     const state = JSON.parse(saved);
                     const age = Date.now() - (state.timestamp || 0);
@@ -1569,7 +1575,25 @@ applyOSTheme();window.addEventListener('storage',e=>{if(e.key==='pm-theme')apply
         // ============================================================
         //  INIT
         // ============================================================
-        function init() {
+        async function init() {
+            const shield = document.createElement('div');
+            shield.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#14283f;color:white;display:grid;place-content:center;text-align:center;padding:24px';
+            shield.textContent = 'Проверка аккаунта…';
+            document.body.append(shield);
+            document.body.inert = true;
+            try {
+                const response = await fetch('/api/me', {credentials:'same-origin',cache:'no-store'});
+                if (response.status === 401) { window.top.location.href = '/login'; return; }
+                if (!response.ok) throw new Error('Ошибка проверки аккаунта');
+                const data = await response.json();
+                if (!data.profile_completed || data.apps?.calculator !== true || !/^\d+$/.test(data.user?.discord_id || '')) throw new Error('Нет доступа');
+                storageKey = 'pmCalculatorState:' + data.user.discord_id;
+            } catch (e) {
+                shield.textContent = 'Не удалось проверить доступ. Вернитесь на рабочий стол и откройте калькулятор снова.';
+                return;
+            }
+            document.body.inert = false;
+            shield.remove();
             renderTable();
             renderRemarkButtons();
 
@@ -1614,6 +1638,7 @@ applyOSTheme();window.addEventListener('storage',e=>{if(e.key==='pm-theme')apply
                 updateAll();
             });
 
+            initialized = true;
             updateOnlineStatus();
             console.log('✅ Калькулятор загружен. Версия 4.1.');
         }
