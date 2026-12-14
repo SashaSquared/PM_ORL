@@ -1,0 +1,762 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PM OS — Сотрудники</title>
+
+<style>
+
+*{box-sizing:border-box}
+
+:root{
+    --bg:#0b1728;
+    --panel:#14283f;
+    --text:#eef4ff;
+    --muted:#9fb6cf;
+    --gold:#d3b77d;
+    --line:#ffffff18;
+}
+
+body{
+    margin:0;
+    padding:clamp(16px,3vw,40px);
+    min-height:100vh;
+    font:14px system-ui,'Segoe UI',sans-serif;
+    color:var(--text);
+    background:
+        radial-gradient(ellipse at top right,#254968,transparent 60%),
+        var(--bg);
+}
+
+body.light{
+    color-scheme:light;
+    --bg:#eaf2fa;
+    --panel:#ffffff;
+    --text:#18344e;
+    --muted:#46627d;
+    --gold:#806332;
+    --line:#18344e25;
+    background:linear-gradient(145deg,#f5f9ff,#cbdff0);
+}
+
+button,input,select{font:inherit}
+
+.header{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:20px;
+    margin-bottom:28px;
+}
+
+.eyebrow{
+    color:var(--gold);
+    letter-spacing:3px;
+    font-size:10px;
+}
+
+h1{
+    font-size:clamp(26px,4vw,38px);
+    font-weight:550;
+    margin:8px 0;
+}
+
+p{color:var(--muted);margin:0}
+
+button{
+    padding:12px 16px;
+    border:1px solid var(--line);
+    border-radius:10px;
+    background:var(--panel);
+    color:var(--text);
+    cursor:pointer;
+    transition:.2s;
+}
+
+button:hover{
+    border-color:var(--gold);
+}
+
+button:disabled,select:disabled{
+    opacity:.5;
+    cursor:not-allowed;
+}
+
+.stats{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:16px;
+    margin-bottom:24px;
+}
+
+.stat{
+    padding:24px;
+    border:1px solid var(--line);
+    border-radius:18px;
+    background:var(--panel);
+    animation:appear .4s both;
+}
+
+.stat span{
+    color:var(--muted);
+    font-size:12px;
+}
+
+.stat strong{
+    display:block;
+    font-size:36px;
+    font-weight:400;
+    color:var(--gold);
+    margin-top:8px;
+}
+
+.toolbar{
+    display:flex;
+    gap:12px;
+    margin-bottom:22px;
+    flex-wrap:wrap;
+}
+
+input,select{
+    background:var(--panel);
+    color:var(--text);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:12px;
+    outline:none;
+}
+
+input:focus,select:focus{
+    border-color:var(--gold);
+}
+
+input{
+    flex:1;
+    min-width:180px;
+}
+
+.list{
+    display:grid;
+    gap:12px;
+}
+
+.employee{
+    display:flex;
+    align-items:center;
+    gap:16px;
+    padding:20px;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:17px;
+    animation:appear .3s both;
+}
+
+.avatar{
+    width:52px;
+    height:52px;
+    flex-shrink:0;
+    border:1px solid var(--gold);
+    border-radius:50%;
+    object-fit:cover;
+}
+
+.initials{
+    display:grid;
+    place-items:center;
+    background:#bca57720;
+    color:var(--gold);
+    font-size:17px;
+}
+
+.info{
+    flex:1;
+    min-width:0;
+}
+
+.name{
+    font-size:17px;
+    font-weight:600;
+    overflow-wrap:anywhere;
+}
+
+.discord{
+    color:var(--muted);
+    margin-top:5px;
+    font-size:12px;
+}
+
+.details{
+    color:var(--muted);
+    font-size:11px;
+    margin-top:7px;
+}
+
+.role{
+    padding:8px 14px;
+    border-radius:20px;
+    border:1px solid #bca57755;
+    color:var(--gold);
+    background:#bca57710;
+    white-space:nowrap;
+}
+
+.actions{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    flex-wrap:wrap;
+}
+
+.save{
+    background:linear-gradient(135deg,#e0c58e,#b99a5c);
+    color:#101b2a;
+    font-weight:600;
+}
+
+.message{
+    padding:14px;
+    margin-bottom:16px;
+    border:1px solid var(--line);
+    border-radius:10px;
+    color:var(--muted);
+}
+
+.message.success{color:#69bd97}
+.message.error{color:#ed9696}
+
+.empty{
+    padding:40px;
+    text-align:center;
+    color:var(--muted);
+}
+
+footer{
+    text-align:center;
+    padding:30px 0 5px;
+    color:var(--muted);
+    font-size:11px;
+}
+
+[hidden]{display:none!important}
+
+@keyframes appear{
+    from{opacity:0;transform:translateY(8px)}
+    to{opacity:1;transform:translateY(0)}
+}
+
+@media(max-width:650px){
+
+    .stats{gap:8px}
+
+    .stat{padding:15px}
+
+    .stat strong{font-size:28px}
+
+    .employee{flex-wrap:wrap;padding:15px}
+
+    .actions{
+        width:100%;
+        justify-content:flex-end;
+    }
+
+    .header{flex-wrap:wrap}
+}
+
+@media(prefers-reduced-motion:reduce){
+    *{animation:none!important;transition:none!important}
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="header">
+
+    <div>
+        <div class="eyebrow">PM OS / ADMINISTRATION</div>
+        <h1>👥 Сотрудники</h1>
+        <p>Управление личным составом отдела Paramedics</p>
+    </div>
+
+    <button id="refresh">
+        ↻ Обновить список
+    </button>
+
+</div>
+
+<div class="stats">
+
+    <div class="stat">
+        <span>Всего пользователей</span>
+        <strong id="total">—</strong>
+    </div>
+
+    <div class="stat">
+        <span>Сотрудники</span>
+        <strong id="active">—</strong>
+    </div>
+
+    <div class="stat">
+        <span>Ожидают назначения</span>
+        <strong id="pending">—</strong>
+    </div>
+
+</div>
+
+<div class="toolbar">
+
+    <input id="search"
+           placeholder="🔍 Поиск по имени или Discord">
+
+    <select id="filter">
+        <option value="all">Все должности</option>
+        <option value="Pending">⏳ Pending</option>
+        <option value="INTS">🎓 INTS</option>
+        <option value="Dep">⭐ Dep</option>
+        <option value="Head">🛡️ Head</option>
+        <option value="Curator">👑 Curator</option>
+    </select>
+
+</div>
+
+<div class="message" id="message" role="status">
+    Загрузка сотрудников...
+</div>
+
+<div class="list" id="list"></div>
+
+<footer>Created by A &amp; A Mercury</footer>
+
+<script>
+
+const $ = id => document.getElementById(id);
+
+let me = null;
+let users = [];
+let busy = false;
+
+const labels = {
+    Curator:'👑 Curator',
+    Head:'🛡️ Head',
+    Dep:'⭐ Dep',
+    INTS:'🎓 INTS',
+    Pending:'⏳ Pending'
+};
+
+const order = {
+    Curator:0,
+    Head:1,
+    Dep:2,
+    INTS:3,
+    Pending:4
+};
+
+try{
+
+    document.body.classList.toggle(
+        'light',
+        localStorage.getItem('pm-theme') === 'light'
+    );
+
+}catch(error){}
+
+function element(tag,className,text){
+
+    const node = document.createElement(tag);
+
+    if(className){
+        node.className = className;
+    }
+
+    if(text !== undefined){
+        node.textContent = text;
+    }
+
+    return node;
+}
+
+function message(text,type=''){
+
+    $('message').textContent = text;
+    $('message').className = 'message ' + type;
+    $('message').hidden = !text;
+}
+
+async function api(path,options={}){
+
+    const response = await fetch(path,{
+
+        credentials:'same-origin',
+        cache:'no-store',
+        ...options
+
+    });
+
+    if(response.status === 401){
+
+        window.top.location.href = '/login';
+
+        throw new Error('Сессия завершена');
+    }
+
+    const data = await response.json();
+
+    if(!response.ok){
+
+        throw new Error(
+            data.error || 'Ошибка сервера'
+        );
+    }
+
+    return data;
+}
+
+function canEdit(user){
+
+    if(
+        !me ||
+        user.discord_id === me.discord_id ||
+        user.role === 'Curator'
+    ){
+        return false;
+    }
+
+    if(me.role === 'Curator'){
+        return true;
+    }
+
+    return me.role === 'Head' &&
+        ['Pending','INTS','Dep'].includes(user.role);
+}
+
+function allowedRoles(){
+
+    if(me.role === 'Curator'){
+        return ['Pending','INTS','Dep','Head'];
+    }
+
+    if(me.role === 'Head'){
+        return ['Pending','INTS','Dep'];
+    }
+
+    return [];
+}
+
+function avatar(user){
+
+    const fallback = element(
+        'div',
+        'avatar initials',
+        (user.game_name || user.username || '?')
+            .split(' ')
+            .slice(0,2)
+            .map(word=>word.charAt(0).toUpperCase())
+            .join('')
+    );
+
+    if(!user.avatar){
+        return fallback;
+    }
+
+    const image = element('img','avatar');
+
+    image.alt = 'Аватар сотрудника';
+
+    image.src =
+        'https://cdn.discordapp.com/avatars/'
+        + encodeURIComponent(user.discord_id)
+        + '/'
+        + encodeURIComponent(user.avatar)
+        + '.png?size=128';
+
+    image.onerror = ()=>{
+        image.replaceWith(fallback);
+    };
+
+    return image;
+}
+
+function formatDate(value){
+
+    if(!value){
+        return '—';
+    }
+
+    const date = new Date(
+        value.replace(' ','T') + 'Z'
+    );
+
+    if(Number.isNaN(date.getTime())){
+        return value;
+    }
+
+    return date.toLocaleString('ru-RU',{
+        timeZone:'Europe/Moscow'
+    });
+}
+
+function render(){
+
+    $('total').textContent = users.length;
+
+    $('active').textContent =
+        users.filter(u=>u.role !== 'Pending').length;
+
+    $('pending').textContent =
+        users.filter(u=>u.role === 'Pending').length;
+
+    const search = $('search').value
+        .trim()
+        .toLowerCase();
+
+    const filter = $('filter').value;
+
+    const filtered = users.filter(user=>{
+
+        const haystack = [
+            user.game_name,
+            user.username,
+            user.discord_id
+        ].join(' ').toLowerCase();
+
+        return haystack.includes(search) &&
+            (filter === 'all' || user.role === filter);
+
+    }).sort((a,b)=>
+        (order[a.role] ?? 99) -
+        (order[b.role] ?? 99)
+    );
+
+    $('list').replaceChildren();
+
+    if(!filtered.length){
+
+        $('list').append(
+            element('div','empty','Сотрудники не найдены')
+        );
+
+        return;
+    }
+
+    filtered.forEach(user=>{
+
+        const card = element('div','employee');
+
+        card.append(avatar(user));
+
+        const info = element('div','info');
+
+        info.append(
+            element(
+                'div',
+                'name',
+                user.game_name || 'Игровое имя не заполнено'
+            )
+        );
+
+        info.append(
+            element(
+                'div',
+                'discord',
+                '@' + user.username
+            )
+        );
+
+        info.append(
+            element(
+                'div',
+                'details',
+                'Последний вход: ' +
+                formatDate(user.last_login)
+            )
+        );
+
+        card.append(info);
+
+        const actions = element('div','actions');
+
+        if(canEdit(user)){
+
+            const select = element('select');
+
+            select.setAttribute(
+                'aria-label',
+                'Должность сотрудника'
+            );
+
+            allowedRoles().forEach(role=>{
+
+                const option = element(
+                    'option',
+                    '',
+                    labels[role]
+                );
+
+                option.value = role;
+
+                select.append(option);
+            });
+
+            select.value = user.role;
+
+            const save = element(
+                'button',
+                'save',
+                'Сохранить'
+            );
+
+            save.disabled = true;
+
+            select.onchange = ()=>{
+
+                save.disabled =
+                    busy || select.value === user.role;
+            };
+
+            save.onclick = ()=>{
+
+                changeRole(user,select.value);
+            };
+
+            actions.append(select,save);
+
+        }else{
+
+            actions.append(
+                element(
+                    'span',
+                    'role',
+                    labels[user.role] || user.role
+                )
+            );
+        }
+
+        card.append(actions);
+
+        $('list').append(card);
+    });
+}
+
+async function loadUsers(){
+
+    if(busy){
+        return;
+    }
+
+    busy = true;
+
+    $('refresh').disabled = true;
+
+    message('Загрузка сотрудников...');
+
+    try{
+
+        const profile = await api('/api/me');
+
+        me = profile.user;
+
+        if(!['Curator','Head'].includes(me.role)){
+
+            throw new Error('Доступ запрещён');
+        }
+
+        const data = await api('/api/users');
+
+        users = data.users;
+
+        render();
+
+        message('');
+
+    }catch(error){
+
+        users = [];
+
+        render();
+
+        message(error.message,'error');
+
+    }finally{
+
+        busy = false;
+        $('refresh').disabled = false;
+    }
+}
+
+async function changeRole(user,role){
+
+    if(
+        busy ||
+        !canEdit(user) ||
+        !allowedRoles().includes(role)
+    ){
+        return;
+    }
+
+    const confirmed = confirm(
+        'Изменить должность сотрудника ' +
+        (user.game_name || user.username) +
+        ' на ' + role + '?'
+    );
+
+    if(!confirmed){
+        return;
+    }
+
+    busy = true;
+
+    $('refresh').disabled = true;
+
+    try{
+
+        await api('/api/users/role',{
+
+            method:'POST',
+
+            headers:{
+                'Content-Type':'application/json'
+            },
+
+            body:JSON.stringify({
+
+                discord_id:user.discord_id,
+                role:role
+
+            })
+
+        });
+
+        const data = await api('/api/users');
+
+        users = data.users;
+
+        render();
+
+        message(
+            'Должность успешно изменена.',
+            'success'
+        );
+
+    }catch(error){
+
+        message(error.message,'error');
+
+    }finally{
+
+        busy = false;
+        $('refresh').disabled = false;
+    }
+}
+
+$('refresh').onclick = loadUsers;
+$('search').oninput = render;
+$('filter').onchange = render;
+
+loadUsers();
+
+</script>
+</body>
+</html>
