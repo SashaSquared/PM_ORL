@@ -1,43 +1,39 @@
 
 /* =========================================
-   PM OS — SERVER API
+   PM OS — SERVER API v1.2.0
    Created by A & A Mercury
    ========================================= */
 
 const roles = [
-    'Pending',
-    'INTS',
-    'Dep',
-    'Head',
-    'Curator'
+    'Pending', 'INTS', 'Dep', 'Head', 'Curator'
 ];
 
 const appPermissions = {
     '/apps/calculator.html': [
         'Curator', 'Head', 'INTS'
     ],
-
     '/apps/settings.html': [
         'Curator', 'Head', 'Dep', 'INTS'
     ],
-
     '/apps/instructor-calculator.html': [
         'Curator', 'Head', 'Dep'
     ],
-
     '/apps/employees.html': [
         'Curator', 'Head'
     ]
 };
 
-// Генерация случайного токена
+const headers = {
+    'Cache-Control': 'no-store',
+    'Referrer-Policy': 'no-referrer',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'SAMEORIGIN'
+};
 
 const random = () => Array.from(
     crypto.getRandomValues(new Uint8Array(32)),
     x => x.toString(16).padStart(2, '0')
 ).join('');
-
-// Хеширование токена
 
 async function hash(s) {
     return Array.from(
@@ -51,22 +47,11 @@ async function hash(s) {
     ).join('');
 }
 
-// Настройки cookies
-
 const cookie = (name, value, age) =>
     `${name}=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${age}`;
 
-const headers = {
-    'Cache-Control': 'no-store',
-    'Referrer-Policy': 'no-referrer',
-    'X-Content-Type-Options': 'nosniff',
-    'X-Frame-Options': 'SAMEORIGIN'
-};
-
 const json = (data, status = 200) =>
     Response.json(data, { status, headers });
-
-// Перенаправление
 
 function redirect(url, cookies = []) {
 
@@ -85,8 +70,6 @@ function redirect(url, cookies = []) {
     });
 }
 
-// Чтение cookies
-
 function readCookie(req, name) {
 
     return (req.headers.get('Cookie') || '')
@@ -95,8 +78,6 @@ function readCookie(req, name) {
         .find(x => x.startsWith(name + '='))
         ?.slice(name.length + 1) || '';
 }
-
-// Проверка доступа к приложениям
 
 function canAccess(path, role) {
 
@@ -124,7 +105,9 @@ function getAppPath(path) {
     return null;
 }
 
-// Проверка игрового имени
+/* =========================================
+   ПРОВЕРКА ИГРОВОГО ИМЕНИ
+   ========================================= */
 
 function normalizeGameName(value) {
 
@@ -141,20 +124,19 @@ function normalizeGameName(value) {
         return null;
     }
 
-    // Имя и фамилия латинскими буквами.
-    // Допускаются дефисы и апострофы.
-
     const pattern =
         /^[A-Za-z]+(?:[-'][A-Za-z]+)*(?: [A-Za-z]+(?:[-'][A-Za-z]+)*)+$/;
 
-    if (!pattern.test(name)) {
-        return null;
-    }
-
-    return name;
+    return pattern.test(name) ? name : null;
 }
 
-// Выдача файлов планшета
+function profileCompleted(user) {
+    return !!normalizeGameName(user?.game_name);
+}
+
+/* =========================================
+   ВЫДАЧА HTML-ФАЙЛОВ
+   ========================================= */
 
 async function serveAsset(req, env, path) {
 
@@ -182,7 +164,9 @@ async function serveAsset(req, env, path) {
     });
 }
 
-// Проверка текущего пользователя
+/* =========================================
+   ПРОВЕРКА СЕССИИ
+   ========================================= */
 
 async function current(req, env) {
 
@@ -229,7 +213,9 @@ async function current(req, env) {
     return u;
 }
 
-// Страница запрета доступа
+/* =========================================
+   СТРАНИЦА ЗАПРЕТА ДОСТУПА
+   ========================================= */
 
 function forbiddenPage() {
 
@@ -283,9 +269,7 @@ function forbiddenPage() {
         <body>
             <main>
 
-                <div style="font-size:48px">
-                    🔒
-                </div>
+                <div style="font-size:48px">🔒</div>
 
                 <h1>Доступ запрещён</h1>
 
@@ -311,7 +295,7 @@ function forbiddenPage() {
 }
 
 /* =========================================
-   ОСНОВНОЙ СЕРВЕР PM OS
+   ОСНОВНОЙ СЕРВЕР
    ========================================= */
 
 export default {
@@ -327,9 +311,7 @@ export default {
             const isRead =
                 method === 'GET' || method === 'HEAD';
 
-            /* =================================
-               ПРОВЕРКА СЕРВЕРА
-               ================================= */
+            /* ПРОВЕРКА СЕРВЕРА */
 
             if (path === '/health' && method === 'GET') {
 
@@ -343,7 +325,7 @@ export default {
 
                 return json({
                     service: 'PM OS',
-                    version: '1.1.0',
+                    version: '1.2.0',
                     status: 'ok',
                     database: 'connected',
 
@@ -358,13 +340,13 @@ export default {
 
                     game_profile: columns.results.some(
                         column => column.name === 'game_name'
-                    )
+                    ),
+
+                    required_profile: true
                 });
             }
 
-            /* =================================
-               ВХОД ЧЕРЕЗ DISCORD
-               ================================= */
+            /* ВХОД ЧЕРЕЗ DISCORD */
 
             if (
                 path === '/auth/login' &&
@@ -390,9 +372,7 @@ export default {
                 ]);
             }
 
-            /* =================================
-               ВОЗВРАЩЕНИЕ ИЗ DISCORD
-               ================================= */
+            /* ВОЗВРАЩЕНИЕ ИЗ DISCORD */
 
             if (
                 path === '/auth/callback' &&
@@ -433,7 +413,6 @@ export default {
                 );
 
                 if (!tokenResponse.ok) {
-
                     return json({
                         error: 'Discord token exchange failed'
                     }, 502);
@@ -452,7 +431,6 @@ export default {
                 );
 
                 if (!profileResponse.ok) {
-
                     return json({
                         error: 'Discord profile request failed'
                     }, 502);
@@ -461,7 +439,6 @@ export default {
                 const p = await profileResponse.json();
 
                 if (!p.id || !p.username) {
-
                     return json({
                         error: 'Invalid Discord profile'
                     }, 502);
@@ -478,9 +455,6 @@ export default {
 
                 const oldSession =
                     readCookie(req, 'pm_session');
-
-                // Игровое имя при повторном входе
-                // не изменяется и не удаляется.
 
                 const statements = [
 
@@ -565,9 +539,7 @@ export default {
                 ]);
             }
 
-            /* =================================
-               ПРОВЕРКА СЕССИИ
-               ================================= */
+            /* ТЕКУЩИЙ ПОЛЬЗОВАТЕЛЬ */
 
             const u = await current(req, env);
 
@@ -577,22 +549,36 @@ export default {
 
             if (
                 isRead &&
-                (
-                    path === '/login' ||
-                    path === '/login.html' ||
-                    path === '/login/'
-                )
+                ['/login', '/login.html', '/login/']
+                    .includes(path)
             ) {
+
+                if (u && !profileCompleted(u)) {
+                    return redirect('/profile');
+                }
 
                 if (u && u.role !== 'Pending') {
                     return redirect('/');
                 }
 
-                return serveAsset(
-                    req,
-                    env,
-                    '/login'
-                );
+                return serveAsset(req, env, '/login');
+            }
+
+            /* =================================
+               ИГРОВОЙ ПРОФИЛЬ
+               ================================= */
+
+            if (
+                isRead &&
+                ['/profile', '/profile.html', '/profile/']
+                    .includes(path)
+            ) {
+
+                if (!u) {
+                    return redirect('/login');
+                }
+
+                return serveAsset(req, env, '/profile');
             }
 
             /* =================================
@@ -601,22 +587,23 @@ export default {
 
             if (
                 isRead &&
-                (
-                    path === '/' ||
-                    path === '/index' ||
-                    path === '/index.html'
-                )
+                ['/', '/index', '/index.html']
+                    .includes(path)
             ) {
 
-                if (!u || u.role === 'Pending') {
+                if (!u) {
                     return redirect('/login');
                 }
 
-                return serveAsset(
-                    req,
-                    env,
-                    '/'
-                );
+                if (!profileCompleted(u)) {
+                    return redirect('/profile');
+                }
+
+                if (u.role === 'Pending') {
+                    return redirect('/login');
+                }
+
+                return serveAsset(req, env, '/');
             }
 
             /* =================================
@@ -632,10 +619,13 @@ export default {
                     return redirect('/login');
                 }
 
+                if (!profileCompleted(u)) {
+                    return redirect('/profile');
+                }
+
                 const appPath = getAppPath(path);
 
                 if (!appPath) {
-
                     return json({
                         error: 'Application not found'
                     }, 404);
@@ -652,12 +642,9 @@ export default {
                 );
             }
 
-            /* =================================
-               ЗАЩИТА API
-               ================================= */
+            /* ЗАЩИТА API */
 
             if (!u) {
-
                 return json({
                     error: 'Unauthorized'
                 }, 401);
@@ -667,14 +654,13 @@ export default {
                 method === 'POST' &&
                 req.headers.get('Origin') !== url.origin
             ) {
-
                 return json({
                     error: 'Invalid origin'
                 }, 403);
             }
 
             /* =================================
-               ЛИЧНЫЙ ПРОФИЛЬ
+               ПОЛУЧЕНИЕ ПРОФИЛЯ
                ================================= */
 
             if (
@@ -682,40 +668,45 @@ export default {
                 method === 'GET'
             ) {
 
+                const completed = profileCompleted(u);
+
                 return json({
 
                     user: u,
 
-                    profile_completed:
-                        !!normalizeGameName(u.game_name),
+                    profile_completed: completed,
 
                     apps: {
 
-                        calculator: canAccess(
-                            '/apps/calculator.html',
-                            u.role
-                        ),
+                        calculator:
+                            completed && canAccess(
+                                '/apps/calculator.html',
+                                u.role
+                            ),
 
-                        instructorCalculator: canAccess(
-                            '/apps/instructor-calculator.html',
-                            u.role
-                        ),
+                        instructorCalculator:
+                            completed && canAccess(
+                                '/apps/instructor-calculator.html',
+                                u.role
+                            ),
 
-                        employees: canAccess(
-                            '/apps/employees.html',
-                            u.role
-                        ),
+                        employees:
+                            completed && canAccess(
+                                '/apps/employees.html',
+                                u.role
+                            ),
 
-                        settings: canAccess(
-                            '/apps/settings.html',
-                            u.role
-                        )
+                        settings:
+                            completed && canAccess(
+                                '/apps/settings.html',
+                                u.role
+                            )
                     }
                 });
             }
 
             /* =================================
-               ИЗМЕНЕНИЕ ИГРОВОГО ИМЕНИ
+               СОХРАНЕНИЕ ИГРОВОГО ИМЕНИ
                ================================= */
 
             if (
@@ -726,11 +717,9 @@ export default {
                 let b;
 
                 try {
-
                     b = await req.json();
 
                 } catch {
-
                     return json({
                         error: 'Некорректный запрос'
                     }, 400);
@@ -742,15 +731,10 @@ export default {
                 if (!gameName) {
 
                     return json({
-
                         error:
                             'Укажите имя и фамилию персонажа латинскими буквами. От 3 до 64 символов.'
-
                     }, 400);
                 }
-
-                // Сотрудник может изменить только
-                // собственное игровое имя.
 
                 await env.DB.prepare(`
                     UPDATE users
@@ -762,13 +746,9 @@ export default {
                 ).run();
 
                 return json({
-
                     ok: true,
-
                     message: 'Игровое имя сохранено',
-
                     game_name: gameName,
-
                     profile_completed: true
                 });
             }
@@ -796,6 +776,15 @@ export default {
                 ]);
             }
 
+            /* ОБЯЗАТЕЛЬНЫЙ ИГРОВОЙ ПРОФИЛЬ */
+
+            if (!profileCompleted(u)) {
+                return json({
+                    error: 'Profile required',
+                    redirect: '/profile'
+                }, 403);
+            }
+
             /* =================================
                СПИСОК СОТРУДНИКОВ
                ================================= */
@@ -806,7 +795,6 @@ export default {
             ) {
 
                 if (!['Curator', 'Head'].includes(u.role)) {
-
                     return json({
                         error: 'Forbidden'
                     }, 403);
@@ -843,7 +831,6 @@ export default {
             ) {
 
                 if (!['Curator', 'Head'].includes(u.role)) {
-
                     return json({
                         error: 'Forbidden'
                     }, 403);
@@ -852,11 +839,9 @@ export default {
                 let b;
 
                 try {
-
                     b = await req.json();
 
                 } catch {
-
                     return json({
                         error: 'Invalid request'
                     }, 400);
@@ -919,7 +904,6 @@ export default {
                 ).run();
 
                 if (result.meta.changes) {
-
                     return json({
                         ok: true
                     });
@@ -929,10 +913,6 @@ export default {
                     error: 'User not found or protected'
                 }, 403);
             }
-
-            /* =================================
-               СТРАНИЦА НЕ НАЙДЕНА
-               ================================= */
 
             return json({
                 error: 'Not found'
