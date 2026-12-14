@@ -334,7 +334,7 @@ export default {
 
                 return json({
                     service: 'PM OS',
-                    version: '1.7.3',
+                    version: '1.7.4',
                     status: 'ok',
                     database: 'connected',
 
@@ -980,8 +980,8 @@ export default {
                         assigned_by,
                         assigned_at, is_blocked, blocked_at, blocked_by
                     FROM users
-                    WHERE (is_blocked = 0 OR ? = 'Curator' OR (? = 'Head' AND role IN ('Dep','INTS')) OR (? = 'Dep' AND role = 'INTS'))
-                    AND (? != 'INTS' OR role != 'Pending')
+                    WHERE (is_blocked = 0 OR ? = 'Curator' OR (? = 'Head' AND role IN ('Head','Dep','INTS','Pending')) OR (? = 'Dep' AND role IN ('Dep','INTS','Pending')))
+                    AND (? != 'INTS' OR role IN ('Curator','Head','Dep'))
                     ORDER BY created_at DESC
                 `).bind(u.role,u.role,u.role,u.role).all();
 
@@ -997,17 +997,17 @@ export default {
                 const actor = `EXISTS (SELECT 1 FROM users a WHERE a.discord_id = ? AND a.role = ? AND a.is_blocked = 0)`;
                 let result;
                 if (path === '/api/users/role') {
-                    const allowed = {Curator:['Head','Dep','INTS'],Head:['Dep','INTS'],Dep:['INTS']}[u.role] || [];
+                    const allowed = {Curator:['Head','Dep','INTS'],Head:['Head','Dep','INTS'],Dep:['Dep','INTS']}[u.role] || [];
                     if (!allowed.includes(body.role)) return json({error:'Нет полномочий'},403);
-                    const targets = {Curator:['Pending','Head','Dep','INTS'],Head:['Pending','Dep','INTS'],Dep:['Pending']}[u.role] || [];
+                    const targets = {Curator:['Pending','Head','Dep','INTS'],Head:['Pending','Head','Dep','INTS'],Dep:['Pending','Dep','INTS']}[u.role] || [];
                     const marks = targets.map(()=>'?').join(',');
                     result = await env.DB.prepare(`UPDATE users SET role=?, assigned_by=?, assigned_at=CURRENT_TIMESTAMP WHERE discord_id=? AND is_blocked=0 AND role IN (${marks}) AND ${actor}`).bind(body.role,u.discord_id,id,...targets,u.discord_id,u.discord_id === env.CURATOR_ID ? 'Curator' : u.role).run();
                 } else if (path === '/api/users/block') {
-                    const update = env.DB.prepare(`UPDATE users SET is_blocked=1, blocked_at=CURRENT_TIMESTAMP, blocked_by=? WHERE discord_id=? AND is_blocked=0 AND role!='Curator' AND (?='Curator' OR (?='Head' AND role IN ('Dep','INTS')) OR (?='Dep' AND role='INTS')) AND ${actor}`).bind(u.discord_id,id,u.role,u.role,u.role,u.discord_id,u.discord_id === env.CURATOR_ID ? 'Curator' : u.role);
+                    const update = env.DB.prepare(`UPDATE users SET is_blocked=1, blocked_at=CURRENT_TIMESTAMP, blocked_by=? WHERE discord_id=? AND is_blocked=0 AND role!='Curator' AND (?='Curator' OR (?='Head' AND role IN ('Head','Dep','INTS','Pending')) OR (?='Dep' AND role IN ('Dep','INTS','Pending'))) AND ${actor}`).bind(u.discord_id,id,u.role,u.role,u.role,u.discord_id,u.discord_id === env.CURATOR_ID ? 'Curator' : u.role);
                     const revoke = env.DB.prepare(`DELETE FROM sessions WHERE discord_id=? AND EXISTS (SELECT 1 FROM users WHERE discord_id=? AND is_blocked=1)`).bind(id,id);
                     [result] = await env.DB.batch([update,revoke]);
                 } else {
-                    const permitted = {Curator:['Head','Dep','INTS','Pending'],Head:['Dep','INTS'],Dep:['INTS']}[u.role] || [];
+                    const permitted = {Curator:['Head','Dep','INTS','Pending'],Head:['Head','Dep','INTS','Pending'],Dep:['Dep','INTS','Pending']}[u.role] || [];
                     if (!permitted.length) return json({error:'Нет полномочий'},403);
                     const placeholders = permitted.map(()=>'?').join(',');
                     const guard = `discord_id=? AND is_blocked=1 AND role IN (${placeholders}) AND ${actor}`;
