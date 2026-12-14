@@ -334,7 +334,7 @@ export default {
 
                 return json({
                     service: 'PM OS',
-                    version: '1.6.0',
+                    version: '1.7.0',
                     status: 'ok',
                     database: 'connected',
 
@@ -816,6 +816,26 @@ export default {
                 }, 403);
             }
 
+
+            if (path === '/api/notifications') {
+                if (!['Curator','Head','Dep','INTS'].includes(u.role)) return json({error:'Forbidden'},403);
+                const db=env.DB;
+                const visible="( ?='Curator' OR e.audience='all' OR (e.audience='managers' AND ? IN ('Head','Dep')) OR e.target=? ) AND (e.created_at >= (SELECT created_at FROM users WHERE discord_id=?) OR ?='Curator')";
+                const args=[u.role,u.role,u.discord_id,u.discord_id,u.role];
+                if(method==='POST') {
+                    const b=await req.json().catch(()=>null);
+                    if(!b || (b.all!==true && !Number.isSafeInteger(b.id)))return json({error:'Invalid request'},400);
+                    await db.prepare('INSERT OR IGNORE INTO notification_reads(discord_id,event_id) SELECT ?,e.id FROM notification_events e WHERE '+visible+(b.all===true?'':' AND e.id=?')).bind(u.discord_id,...args,...(b.all===true?[]:[b.id])).run();
+                    return json({ok:true});
+                }
+                if(method!=='GET')return json({error:'Method not allowed'},405);
+                const rows=await db.prepare('SELECT e.id,e.app,e.title,e.detail,e.created_at,CASE WHEN r.event_id IS NULL THEN 0 ELSE 1 END AS read FROM notification_events e LEFT JOIN notification_reads r ON r.event_id=e.id AND r.discord_id=? WHERE '+visible+' ORDER BY e.id DESC LIMIT 100').bind(u.discord_id,...args).all();
+                const counts=await db.prepare('SELECT e.app,COUNT(*) AS total FROM notification_events e WHERE '+visible+' AND NOT EXISTS(SELECT 1 FROM notification_reads r WHERE r.event_id=e.id AND r.discord_id=?) GROUP BY e.app').bind(...args,u.discord_id).all();
+                const tasks={};
+                if(['Curator','Head','Dep'].includes(u.role)) tasks.employees=(await db.prepare("SELECT COUNT(*) AS n FROM users WHERE role='Pending' AND is_blocked=0").first()).n;
+                if(u.role==='Curator') tasks.regulation=(await db.prepare("SELECT COUNT(*) AS n FROM regulation_proposals WHERE status='pending'").first()).n;
+                return json({events:rows.results,counts:Object.fromEntries(counts.results.map(x=>[x.app,x.total])),tasks});
+            }
 
             if (path === '/api/regulation') {
                 if (!canAccess('/apps/regulation.html',u.role)) return json({error:'Нет доступа'},403);
