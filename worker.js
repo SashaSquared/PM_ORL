@@ -3,7 +3,7 @@ function canEditReport(u,r){return ['Curator','Head'].includes(u.role)|| (r.chec
 function canDeleteReport(u,r){return ['Curator','Head'].includes(u.role)||(u.role==='Dep'&&r.report_type==='instructor');}
 
 /* =========================================
-   PM OS — SERVER API v1.4.0
+   PM OS — SERVER API v1.4.1
    Created by A & A Mercury
    ========================================= */
 
@@ -206,6 +206,8 @@ async function current(req, env) {
 
         if (u.discord_id === env.CURATOR_ID) {
             u.role = 'Curator';
+            const testRole = readCookie(req, 'pm_test_role');
+            if (roles.includes(testRole)) u.role = testRole;
 
         } else if (u.role === 'Curator') {
             u.role = 'Pending';
@@ -331,7 +333,7 @@ export default {
 
                 return json({
                     service: 'PM OS',
-                    version: '1.4.0',
+                    version: '1.4.1',
                     status: 'ok',
                     database: 'connected',
 
@@ -544,7 +546,7 @@ export default {
 
                 return redirect('/', [
                     cookie('pm_state', '', 0),
-                    cookie('pm_session', session, 86400)
+                    cookie('pm_session', session, 86400), cookie('pm_test_role','',0)
                 ]);
             }
 
@@ -668,6 +670,15 @@ export default {
                 }, 403);
             }
 
+            if (path === '/api/test-role' && method === 'POST') {
+                if (u.discord_id !== env.CURATOR_ID) return json({error:'Forbidden'},403);
+                const body = await req.json().catch(()=>null);
+                if (!roles.includes(body?.role)) return json({error:'Invalid role'},400);
+                const h = new Headers(headers);
+                h.append('Set-Cookie', cookie('pm_test_role', body.role === 'Curator' ? '' : body.role, body.role === 'Curator' ? 0 : 86400));
+                return Response.json({ok:true}, {headers:h});
+            }
+
             /* =================================
                ПОЛУЧЕНИЕ ПРОФИЛЯ
                ================================= */
@@ -682,6 +693,7 @@ export default {
                 return json({
 
                     user: u,
+                    can_test_roles: u.discord_id === env.CURATOR_ID,
 
                     profile_completed: completed,
 
@@ -782,7 +794,7 @@ export default {
                 ).run();
 
                 return redirect('/login', [
-                    cookie('pm_session', '', 0)
+                    cookie('pm_session', '', 0), cookie('pm_test_role','',0)
                 ]);
             }
 
@@ -888,14 +900,14 @@ export default {
                 if (path === '/api/users/role') {
                     const allowed = {Curator:['Head','Dep','INTS'],Head:['Dep','INTS'],Dep:['INTS']}[u.role] || [];
                     if (!allowed.includes(body.role)) return json({error:'Нет полномочий'},403);
-                    result = await env.DB.prepare(`UPDATE users SET role=?, assigned_by=?, assigned_at=CURRENT_TIMESTAMP WHERE discord_id=? AND is_blocked=0 AND role!='Curator' AND (?='Curator' OR (?='Head' AND role IN ('Pending','Dep','INTS')) OR (?='Dep' AND role='Pending')) AND ${actor}`).bind(body.role,u.discord_id,id,u.role,u.role,u.role,u.discord_id,u.role).run();
+                    result = await env.DB.prepare(`UPDATE users SET role=?, assigned_by=?, assigned_at=CURRENT_TIMESTAMP WHERE discord_id=? AND is_blocked=0 AND role!='Curator' AND (?='Curator' OR (?='Head' AND role IN ('Pending','Dep','INTS')) OR (?='Dep' AND role='Pending')) AND ${actor}`).bind(body.role,u.discord_id,id,u.role,u.role,u.role,u.discord_id,u.discord_id === env.CURATOR_ID ? 'Curator' : u.role).run();
                 } else if (path === '/api/users/block') {
-                    const update = env.DB.prepare(`UPDATE users SET is_blocked=1, blocked_at=CURRENT_TIMESTAMP, blocked_by=? WHERE discord_id=? AND is_blocked=0 AND role!='Curator' AND (?='Curator' OR (?='Head' AND role IN ('Dep','INTS')) OR (?='Dep' AND role='INTS')) AND ${actor}`).bind(u.discord_id,id,u.role,u.role,u.role,u.discord_id,u.role);
+                    const update = env.DB.prepare(`UPDATE users SET is_blocked=1, blocked_at=CURRENT_TIMESTAMP, blocked_by=? WHERE discord_id=? AND is_blocked=0 AND role!='Curator' AND (?='Curator' OR (?='Head' AND role IN ('Dep','INTS')) OR (?='Dep' AND role='INTS')) AND ${actor}`).bind(u.discord_id,id,u.role,u.role,u.role,u.discord_id,u.discord_id === env.CURATOR_ID ? 'Curator' : u.role);
                     const revoke = env.DB.prepare(`DELETE FROM sessions WHERE discord_id=? AND EXISTS (SELECT 1 FROM users WHERE discord_id=? AND is_blocked=1)`).bind(id,id);
                     [result] = await env.DB.batch([update,revoke]);
                 } else {
                     if (u.role !== 'Curator') return json({error:'Нет полномочий'},403);
-                    result = await env.DB.prepare(`UPDATE users SET is_blocked=0, blocked_at=NULL, blocked_by=NULL WHERE discord_id=? AND is_blocked=1 AND role!='Curator' AND ${actor}`).bind(id,u.discord_id,u.role).run();
+                    result = await env.DB.prepare(`UPDATE users SET is_blocked=0, blocked_at=NULL, blocked_by=NULL WHERE discord_id=? AND is_blocked=1 AND role!='Curator' AND ${actor}`).bind(id,u.discord_id,u.discord_id === env.CURATOR_ID ? 'Curator' : u.role).run();
                 }
                 return result.meta.changes ? json({ok:true}) : json({error:'Нет полномочий или сотрудник недоступен'},403);
             }
