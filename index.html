@@ -1,20 +1,918 @@
 <!DOCTYPE html>
-<html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>PM · Рабочий планшет</title><style>
-*{box-sizing:border-box} :root{color-scheme:dark;--text:#eaf3ff;--muted:#a3b9d1;--panel:#14283f;--line:#ffffff20;--bg:#081321} body{margin:0;font:15px 'Segoe UI',Arial,sans-serif;color:var(--text);background:radial-gradient(ellipse at 85% 10%,#244b70,transparent 55%),linear-gradient(145deg,#081321,#101f35);min-height:100dvh} body.light{color-scheme:light;--text:#18344e;--muted:#46627d;--panel:#e5eff9;--line:#18344e25;background:linear-gradient(145deg,#f5f9ff,#cbdff0)} button{font:inherit;color:inherit;cursor:pointer} button:focus-visible{outline:2px solid #78bdf5;outline-offset:4px} .shell{min-height:100dvh;display:flex;flex-direction:column;padding:0 clamp(16px,4vw,70px)} header{display:flex;align-items:center;justify-content:space-between;padding:18px 0;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted);letter-spacing:1px} main{flex:1;padding:32px 0}.hero{position:relative;overflow:hidden;border:1px solid #bca57780;border-radius:26px;padding:clamp(24px,4vw,55px);background:linear-gradient(120deg,var(--panel),transparent);display:flex;justify-content:space-between;align-items:center;gap:24px;flex-wrap:wrap}.brand{display:flex;align-items:center;gap:22px}.crest{width:80px;height:80px;color:#cbb887;flex-shrink:0}.eyebrow{font-size:11px;letter-spacing:3px;color:var(--muted)} h1{font-size:clamp(26px,4vw,54px);letter-spacing:3px;margin:8px 0;font-weight:650} p{color:var(--muted);margin:0}.clock{font-size:clamp(40px,6vw,78px);font-weight:300;font-variant-numeric:tabular-nums;line-height:1.1}.date{margin-top:8px;color:var(--muted)} .section{display:flex;align-items:center;justify-content:space-between;margin:32px 0 18px}.section h2{font-size:18px;margin:0}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:18px}.app{background:transparent;border:1px solid transparent;border-radius:20px;display:flex;flex-direction:column;align-items:center;gap:12px;padding:20px 8px;transition:transform .2s,background .2s,border .2s;animation:appear .5s both}.app:hover{transform:translateY(-5px);background:var(--line);border-color:var(--line)}.tile{width:76px;height:76px;border-radius:23px;background:linear-gradient(145deg,#467aa7,#183a61);box-shadow:0 12px 25px #0003,inset 0 1px 0 #ffffff50;display:grid;place-items:center;color:#eaf5ff;border:1px solid #8bb9dd55}.tile svg{width:34px;height:34px}.app small{color:var(--muted);font-size:11px}.dock{align-self:center;display:flex;gap:18px;background:var(--panel);border:1px solid var(--line);padding:10px 24px;border-radius:24px}.dock button,.back{border:0;background:transparent;padding:10px;border-radius:12px}.dock button:hover,.back:hover{background:var(--line)} svg{width:23px;height:23px;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}footer{text-align:center;color:var(--muted);font-size:11px;padding:17px} [hidden]{display:none!important}.window{flex:1;display:flex;flex-direction:column;margin:20px 0;border:1px solid var(--line);border-radius:20px;overflow:hidden;background:var(--panel)}.windowbar{display:flex;align-items:center;gap:16px;padding:10px 18px;border-bottom:1px solid var(--line)}iframe{width:100%;flex:1;min-height:65vh;border:0;background:var(--panel)}.placeholder{flex:1;display:grid;place-content:center;text-align:center;padding:35px;gap:12px}.placeholder h2{margin:0}.placeholder .tile{margin:auto}@keyframes appear{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}@media(max-width:600px){.brand{gap:12px}.crest{width:52px;height:52px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.hero{padding:22px}.eyebrow{letter-spacing:1px}h1{letter-spacing:1px}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PM OS — Рабочий планшет</title>
 
-body{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:radial-gradient(ellipse at 85% 0%,#35668c80,transparent 48%),radial-gradient(ellipse at 5% 90%,#204c7380,transparent 50%),linear-gradient(135deg,#07101f,#142b45 55%,#0a1426);background-attachment:fixed}.shell{padding:0 clamp(20px,5vw,85px)}header{border:0;padding:16px 0}main{padding:24px 0 40px}.hero{padding:0;border:0;background:none;display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:18px;overflow:visible}.widget{min-height:180px;border:1px solid var(--line);border-radius:28px;background:linear-gradient(145deg,#ffffff15,#ffffff05);box-shadow:0 12px 35px #0002;backdrop-filter:blur(20px);padding:24px;display:flex;flex-direction:column;justify-content:center;animation:appear .5s both}.brand.widget{flex-direction:row;align-items:center;justify-content:flex-start;border-color:#bca57766}.crest{width:58px;height:58px}h1{font-size:clamp(22px,2.7vw,42px);letter-spacing:1px}.eyebrow{font-size:9px;letter-spacing:2px}.clock{font-size:clamp(42px,5vw,76px)}.widget-label{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:12px}.calendar-day{font-size:58px;font-weight:300;line-height:1}.section{margin:38px 0 16px}.section h2{font-weight:550;letter-spacing:.5px}.grid{grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:22px}.app{padding:14px 5px;gap:12px}.app:hover{background:transparent;border-color:transparent;transform:translateY(-5px)}.tile{width:86px;height:86px;border-radius:25px;transition:transform .25s,box-shadow .25s;background:linear-gradient(145deg,#70b7e5,#205487 65%,#15334e)}.tile svg{width:39px;height:39px}.app:hover .tile{transform:scale(1.09);box-shadow:0 15px 35px #0005,inset 0 1px 0 #ffffff80}.app:nth-child(2) .tile{background:linear-gradient(145deg,#d5c398,#88724c 60%,#51432d)}.app:nth-child(3) .tile{background:linear-gradient(145deg,#a4b9e8,#536ba5 60%,#303e70)}.app:nth-child(4) .tile{background:linear-gradient(145deg,#7ccbd1,#307c91 60%,#194c63)}.app strong{font-weight:550}.dock{background:#a9c8e326;backdrop-filter:blur(24px);border:1px solid #ffffff30;box-shadow:0 12px 40px #0003;padding:10px 18px;gap:12px;border-radius:28px}.dock button{width:48px;height:48px;background:#ffffff12;border:1px solid #ffffff15;transition:transform .2s}.dock button:hover{transform:translateY(-4px)}.window:not([hidden]){animation:appear .3s both}.light .widget{background:#ffffff80}.light .dock{background:#ffffff70}.light .app{color:#18344e}@media(max-width:950px){.hero{grid-template-columns:1fr 1fr}.brand.widget{grid-column:1/-1}.widget{min-height:145px}}@media(max-width:600px){.hero{gap:10px}.widget{padding:15px;min-height:125px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.tile{width:70px;height:70px}.calendar-day{font-size:43px}.clock{font-size:40px}.widget-label{font-size:9px;letter-spacing:1px}.date{font-size:12px}.brand.widget{gap:12px}.section{margin-top:24px}} 
-.shell:has(.window:not([hidden])){padding-inline:clamp(8px,1.5vw,24px);height:100dvh;min-height:0}.window{min-height:0}.window iframe{min-height:0}.app strong{text-align:center}
-/* Compact application shell */
-.dock{padding:0;background:transparent!important;border:0;box-shadow:none;backdrop-filter:none;border-radius:0}
-.dock button{width:32px;height:32px;padding:5px;border-radius:9px;background:var(--line);border:0;display:grid;place-items:center}.dock button svg{width:19px;height:19px}.dock button:hover{transform:none;background:var(--panel)}
-.shell:has(.window:not([hidden])){padding:0 8px;overflow:hidden;gap:0}.shell:has(.window:not([hidden])) header{padding:5px 8px;font-size:11px;min-height:24px}.window{margin:0;border-radius:12px}.windowbar{padding:5px 12px;min-height:28px;font-size:12px}.windowbar .back{display:none}.shell:has(.window:not([hidden])) .dock{padding:3px 0}.shell:has(.window:not([hidden])) footer{display:none}.window iframe{display:block;min-height:0;flex:1 1 0}.window iframe[hidden]{display:none!important}
-</style></head><body><div class="shell"><header><span id="statusTime">--:--</span><span>EMS / PM</span><span id="network">● Онлайн</span></header><main id="desktop"><section class="hero"><div class="brand widget"><svg class="crest" viewBox="0 0 64 64"><path d="M32 4 56 13v19c0 14-14 23-24 28C22 55 8 46 8 32V13Z"/><path d="M27 17h10v10h10v10H37v10H27V37H17V27h10Z"/></svg><div><div class="eyebrow">EMERGENCY MEDICAL SERVICES</div><h1>PARAMEDICS</h1><p>Рабочий планшет отдела PM</p></div></div><div class="widget"><div class="widget-label">Московское время</div><div class="clock" id="clock">--:--</div></div><div class="widget"><div class="widget-label" id="weekday"></div><div class="calendar-day" id="day"></div><div class="date" id="date"></div></div></section><div class="section"><h2>Приложения</h2><p id="count"></p></div><div class="grid" id="apps"></div></main><section class="window" id="window" hidden><div class="windowbar"><button class="back" id="back">← Рабочий стол</button><strong id="appTitle"></strong></div><div class="placeholder" id="placeholder"><h2>Приложение в разработке</h2><p>Мы добавим его на следующем этапе.</p></div><iframe id="frame" title="Приложение PM" hidden></iframe></section><nav class="dock" aria-label="Панель управления"><button id="home" title="Рабочий стол" aria-label="Рабочий стол"></button></nav><footer>Created by A &amp; A Mercury</footer></div><script>
-const icons={settings:'<circle cx="12" cy="12" r="3"/><path d="M10 2h4l1 3 3 1 3 3-2 3 2 3-3 3-3 1-1 3h-4l-1-3-3-1-3-3 2-3-2-3 3-3 3-1Z"/>',calculator:'<rect x="5" y="2" width="14" height="20" rx="3"/><path d="M8 6h8M8 11h1m6 0h1m-8 4h1m6 0h1m-8 4h1m6 0h1"/>',book:'<path d="M12 5C8 2 4 3 2 4v15c4-2 7-1 10 1 3-2 6-3 10-1V4c-2-1-6-2-10 1v15"/>',exam:'<path d="m2 9 10-5 10 5-10 5-10-5Zm4 2v6c4 3 8 3 12 0v-6m4-2v7"/>',map:'<path d="m3 5 6-3 6 3 6-3v17l-6 3-6-3-6 3Zm6-3v17m6-14v17"/>',home:'<path d="m3 10 9-7 9 7v11h-6v-7H9v7H3Z"/>',theme:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/>'};
-function svg(name){return `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[name]}</svg>`}
-// Добавляем приложения здесь. Когда файл готов, заменяем null на путь, например 'apps/calculator.html'.
-const apps=[{name:'Калькулятор среднего состава',icon:'calculator',path:'apps/calculator.html'},{name:'Регламент',icon:'book',path:null},{name:'Экзамены',icon:'exam',path:null},{name:'Навигация',icon:'map',path:null},{name:'Настройки',icon:'settings',path:'apps/settings.html'}];
-const desktop=document.getElementById('desktop'),win=document.getElementById('window'),frame=document.getElementById('frame'),placeholder=document.getElementById('placeholder');
-apps.forEach((app,i)=>{const b=document.createElement('button');b.className='app';b.style.animationDelay=`${i*70}ms`;b.innerHTML=`<span class="tile">${svg(app.icon)}</span><strong>${app.name}</strong>`;b.onclick=()=>{desktop.hidden=true;win.hidden=false;document.getElementById('appTitle').textContent=app.name;placeholder.hidden=!!app.path;frame.hidden=!app.path;if(app.path)frame.src=app.path;document.getElementById('home').focus({preventScroll:true})};document.getElementById('apps').append(b)});document.getElementById('count').textContent=apps.length+' приложений';
-function home(){win.hidden=true;desktop.hidden=false;frame.removeAttribute('src')}document.getElementById('back').onclick=home;document.getElementById('home').onclick=home;document.getElementById('home').innerHTML=svg('home');function setTheme(theme){document.body.classList.toggle('light',theme==='light');try{localStorage.setItem('pm-theme',theme)}catch(e){} }try{setTheme(localStorage.getItem('pm-theme')==='light'?'light':'dark')}catch(e){}addEventListener('message',e=>{if(e.source!==frame.contentWindow||e.origin!==location.origin)return;if(e.data?.type==='pm-theme'&&['light','dark'].includes(e.data.theme))setTheme(e.data.theme)});
-function tick(){const now=new Date(),time=now.toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit'});document.getElementById('clock').textContent=time;document.getElementById('statusTime').textContent=time;document.getElementById('date').textContent=now.toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow',month:'long',year:'numeric'});document.getElementById('weekday').textContent=now.toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow',weekday:'long'});document.getElementById('day').textContent=now.toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow',day:'numeric'})}tick();setInterval(tick,1000);function network(){document.getElementById('network').textContent=navigator.onLine?'● Онлайн':'○ Офлайн'}network();addEventListener('online',network);addEventListener('offline',network);
-</script></body></html>
+<style>
+*{box-sizing:border-box}
+
+:root{
+    color-scheme:dark;
+    --text:#eaf3ff;
+    --muted:#a3b9d1;
+    --panel:#14283f;
+    --line:#ffffff20;
+    --gold:#d3b77d;
+    --bg:#081321;
+}
+
+body{
+    margin:0;
+    font:15px system-ui,'Segoe UI',sans-serif;
+    color:var(--text);
+    background:
+        radial-gradient(ellipse at 85% 0%,#35668c80,transparent 48%),
+        radial-gradient(ellipse at 5% 90%,#204c7380,transparent 50%),
+        linear-gradient(135deg,#07101f,#142b45 55%,#0a1426);
+    background-attachment:fixed;
+    min-height:100dvh;
+}
+
+body.light{
+    color-scheme:light;
+    --text:#18344e;
+    --muted:#46627d;
+    --panel:#e5eff9;
+    --line:#18344e25;
+    --gold:#806332;
+    --bg:#f5f9ff;
+    background:linear-gradient(145deg,#f5f9ff,#cbdff0);
+}
+
+button,a,input{font:inherit}
+button{color:inherit;cursor:pointer}
+a{color:inherit;text-decoration:none}
+button:focus-visible,a:focus-visible{
+    outline:2px solid #78bdf5;
+    outline-offset:4px;
+}
+
+[hidden]{display:none!important}
+
+.shell{
+    min-height:100dvh;
+    display:flex;
+    flex-direction:column;
+    padding:0 clamp(20px,5vw,85px);
+}
+
+header{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:16px 0;
+    font-size:13px;
+    color:var(--muted);
+    letter-spacing:1px;
+}
+
+main{
+    flex:1;
+    padding:24px 0 40px;
+}
+
+.hero{
+    display:grid;
+    grid-template-columns:1.5fr 1fr 1fr;
+    gap:18px;
+}
+
+.widget{
+    min-height:180px;
+    border:1px solid var(--line);
+    border-radius:28px;
+    background:linear-gradient(145deg,#ffffff15,#ffffff05);
+    box-shadow:0 12px 35px #0002;
+    backdrop-filter:blur(20px);
+    padding:24px;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    animation:appear .5s both;
+}
+
+.brand.widget{
+    flex-direction:row;
+    align-items:center;
+    justify-content:flex-start;
+    gap:20px;
+    border-color:#bca57766;
+}
+
+.crest{
+    width:58px;
+    height:58px;
+    color:var(--gold);
+    flex-shrink:0;
+}
+
+.eyebrow{
+    font-size:9px;
+    letter-spacing:2px;
+    color:var(--muted);
+}
+
+h1{
+    font-size:clamp(22px,2.7vw,42px);
+    letter-spacing:1px;
+    margin:8px 0;
+    font-weight:650;
+}
+
+p{color:var(--muted);margin:0}
+
+.clock{
+    font-size:clamp(42px,5vw,76px);
+    font-weight:300;
+    font-variant-numeric:tabular-nums;
+    line-height:1.1;
+}
+
+.widget-label{
+    font-size:11px;
+    letter-spacing:2px;
+    text-transform:uppercase;
+    color:var(--muted);
+    margin-bottom:12px;
+}
+
+.calendar-day{
+    font-size:58px;
+    font-weight:300;
+    line-height:1;
+}
+
+.date{
+    margin-top:8px;
+    color:var(--muted);
+}
+
+/* Личный профиль */
+
+.profile{
+    display:flex;
+    align-items:center;
+    gap:14px;
+    margin-bottom:20px;
+    padding:12px 20px;
+    border:1px solid #bca57766;
+    border-radius:24px;
+    background:linear-gradient(120deg,#ffffff12,#ffffff04);
+    animation:appear .5s both;
+}
+
+.avatar{
+    width:48px;
+    height:48px;
+    flex-shrink:0;
+    border:2px solid var(--gold);
+    border-radius:50%;
+    object-fit:cover;
+    background:var(--panel);
+}
+
+.avatar-fallback{
+    width:48px;
+    height:48px;
+    flex-shrink:0;
+    display:grid;
+    place-items:center;
+    border:2px solid var(--gold);
+    border-radius:50%;
+    font-size:28px;
+    background:var(--panel);
+}
+
+.profile-info{
+    flex:1;
+    min-width:0;
+}
+
+.profile-info h2{
+    margin:0;
+    font-size:20px;
+    overflow-wrap:anywhere;
+}
+
+.profile-heading{
+    display:flex;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:6px 12px;
+    margin-bottom:3px;
+}
+
+.clock-widget{align-items:center;text-align:center}
+
+.profile-info small{
+    color:var(--muted);
+}
+
+.role{
+    display:inline-flex;
+    padding:4px 10px;
+    margin-top:0;
+    border:1px solid #bca57755;
+    background:#bca57712;
+    color:var(--gold);
+    border-radius:20px;
+    font-size:12px;
+}
+
+.profile-actions{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+}
+
+.action{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    padding:11px 16px;
+    border:1px solid var(--line);
+    border-radius:12px;
+    background:var(--line);
+    transition:.2s;
+}
+
+.action:hover{
+    border-color:var(--gold);
+    transform:translateY(-2px);
+}
+
+.logout{
+    color:#e89b9b;
+}
+
+/* Приложения */
+
+.section{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    margin:38px 0 16px;
+}
+
+.section h2{
+    font-size:18px;
+    font-weight:550;
+    margin:0;
+}
+
+.grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(145px,1fr));
+    gap:22px;
+}
+
+.app{
+    background:transparent;
+    border:1px solid transparent;
+    border-radius:20px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:12px;
+    padding:14px 5px;
+    transition:transform .2s;
+    animation:appear .5s both;
+}
+
+.app:hover{
+    transform:translateY(-5px);
+}
+
+.app strong{
+    font-weight:550;
+    text-align:center;
+}
+
+.app small{
+    color:var(--muted);
+    font-size:11px;
+}
+
+.tile{
+    width:86px;
+    height:86px;
+    border-radius:25px;
+    box-shadow:0 12px 25px #0003,inset 0 1px 0 #ffffff50;
+    display:grid;
+    place-items:center;
+    color:#eaf5ff;
+    border:1px solid #8bb9dd55;
+    background:linear-gradient(145deg,#70b7e5,#205487 65%,#15334e);
+    transition:transform .25s,box-shadow .25s;
+}
+
+.tile svg{
+    width:39px;
+    height:39px;
+}
+
+.app:hover .tile{
+    transform:scale(1.09);
+    box-shadow:0 15px 35px #0005;
+}
+
+.tile.gold{
+    background:linear-gradient(145deg,#d5c398,#88724c 60%,#51432d);
+}
+
+.tile.purple{
+    background:linear-gradient(145deg,#a4b9e8,#536ba5 60%,#303e70);
+}
+
+.tile.green{
+    background:linear-gradient(145deg,#7ccbd1,#307c91 60%,#194c63);
+}
+
+.tile.gray{
+    background:linear-gradient(145deg,#a1b5c8,#52677d,#304459);
+}
+
+/* Окно приложения */
+
+.window{
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    min-height:0;
+    margin:0;
+    border:1px solid var(--line);
+    border-radius:12px;
+    overflow:hidden;
+    background:var(--panel);
+    animation:appear .3s both;
+}
+
+.windowbar{
+    display:flex;
+    align-items:center;
+    padding:5px 12px;
+    min-height:28px;
+    font-size:12px;
+    border-bottom:1px solid var(--line);
+}
+
+iframe{
+    width:100%;
+    flex:1 1 0;
+    min-height:0;
+    border:0;
+    background:var(--panel);
+}
+
+.placeholder{
+    flex:1;
+    display:grid;
+    place-content:center;
+    text-align:center;
+    padding:35px;
+    gap:12px;
+}
+
+.placeholder h2{margin:0}
+
+.dock{
+    align-self:center;
+    display:flex;
+    padding:0;
+}
+
+.dock button{
+    width:32px;
+    height:32px;
+    padding:5px;
+    border-radius:9px;
+    background:var(--line);
+    border:0;
+    display:grid;
+    place-items:center;
+}
+
+.dock button:hover{
+    background:var(--panel);
+}
+
+.dock button svg{
+    width:19px;
+    height:19px;
+}
+
+svg{
+    width:23px;
+    height:23px;
+    vertical-align:middle;
+    fill:none;
+    stroke:currentColor;
+    stroke-width:1.7;
+    stroke-linecap:round;
+    stroke-linejoin:round;
+}
+
+footer{
+    text-align:center;
+    color:var(--muted);
+    font-size:11px;
+    padding:17px;
+}
+
+.shell:has(.window:not([hidden])){
+    height:100dvh;
+    min-height:0;
+    padding:0 8px;
+    overflow:hidden;
+    gap:0;
+}
+
+.shell:has(.window:not([hidden])) header{
+    padding:5px 8px;
+    font-size:11px;
+    min-height:24px;
+}
+
+.shell:has(.window:not([hidden])) .dock{
+    padding:3px 0;
+}
+
+.shell:has(.window:not([hidden])) footer{
+    display:none;
+}
+
+.light .widget,.light .profile{
+    background:#ffffff80;
+}
+
+.loading{
+    text-align:center;
+    padding:60px 20px;
+    color:var(--muted);
+}
+
+@keyframes appear{
+    from{opacity:0;transform:translateY(12px)}
+    to{opacity:1;transform:translateY(0)}
+}
+
+@media(max-width:950px){
+    .hero{grid-template-columns:1fr 1fr}
+    .brand.widget{grid-column:1/-1}
+    .widget{min-height:145px}
+}
+
+@media(max-width:600px){
+    .profile{flex-wrap:wrap;padding:12px;gap:10px}
+    .profile-info h2{font-size:19px}
+    .profile-actions{margin-left:auto}
+    .hero{gap:10px}
+    .widget{padding:15px;min-height:125px}
+    .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .tile{width:70px;height:70px}
+    .calendar-day{font-size:43px}
+    .clock{font-size:40px}
+    .widget-label{font-size:9px;letter-spacing:1px}
+    .date{font-size:12px}
+    .section{margin-top:24px}
+}
+
+@media(prefers-reduced-motion:reduce){
+    *{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+
+<body>
+
+<div class="shell">
+
+<header>
+    <span id="statusTime">--:--</span>
+    <span>EMS / PM OS</span>
+    <span id="network">● Онлайн</span>
+</header>
+
+<div class="loading" id="loading">
+    Загрузка рабочего планшета...
+</div>
+
+<main id="desktop" hidden>
+
+    <section class="profile">
+
+        <img id="avatar" class="avatar" alt="Аватар" hidden>
+
+        <div id="avatarFallback" class="avatar-fallback">
+            👤
+        </div>
+
+        <div class="profile-info">
+            <div class="profile-heading">
+                <h2 id="gameName"></h2>
+                <span class="role" id="role"></span>
+            </div>
+            <small id="discordName"></small>
+        </div>
+
+        <div class="profile-actions">
+
+            <form action="/auth/logout" method="POST">
+                <button class="action logout" type="submit">
+                    ↪ Выйти
+                </button>
+            </form>
+
+        </div>
+
+    </section>
+
+    <section class="hero">
+
+        <div class="brand widget">
+
+            <svg class="crest" viewBox="0 0 64 64">
+                <path d="M32 4 56 13v19c0 14-14 23-24 28C22 55 8 46 8 32V13Z"/>
+                <path d="M27 17h10v10h10v10H37v10H27V37H17V27h10Z"/>
+            </svg>
+
+            <div>
+                <div class="eyebrow">
+                    EMERGENCY MEDICAL SERVICES
+                </div>
+
+                <h1>PARAMEDICS</h1>
+
+                <p>Рабочий планшет отдела PM</p>
+            </div>
+
+        </div>
+
+        <div class="widget clock-widget">
+            <div class="clock" id="clock">--:--</div>
+        </div>
+
+        <div class="widget">
+            <div class="widget-label" id="weekday"></div>
+            <div class="calendar-day" id="day"></div>
+            <div class="date" id="date"></div>
+        </div>
+
+    </section>
+
+    <div class="section">
+        <h2>Приложения</h2>
+        <p id="count"></p>
+    </div>
+
+    <div class="grid" id="apps"></div>
+
+</main>
+
+<section class="window" id="window" hidden>
+
+    <div class="windowbar">
+        <strong id="appTitle"></strong>
+    </div>
+
+    <div class="placeholder" id="placeholder" hidden>
+        <h2>Приложение в разработке</h2>
+        <p>Скоро оно будет доступно.</p>
+    </div>
+
+    <iframe id="frame" title="Приложение PM" hidden></iframe>
+
+</section>
+
+<nav class="dock" aria-label="Панель управления">
+    <button id="home" title="Рабочий стол" aria-label="Рабочий стол"></button>
+</nav>
+
+<footer>Created by A &amp; A Mercury</footer>
+
+</div>
+
+<script>
+
+const $ = id => document.getElementById(id);
+
+const icons = {
+
+    settings:
+        '<circle cx="12" cy="12" r="3"/><path d="M10 2h4l1 3 3 1 3 3-2 3 2 3-3 3-3 1-1 3h-4l-1-3-3-1-3-3 2-3-2-3 3-3 3-1Z"/>',
+
+    calculator:
+        '<rect x="5" y="2" width="14" height="20" rx="3"/><path d="M8 6h8M8 11h1m6 0h1m-8 4h1m6 0h1m-8 4h1m6 0h1"/>',
+
+    employees:
+        '<circle cx="9" cy="7" r="3"/><path d="M2 21v-3a7 7 0 0 1 14 0v3M17 4a3 3 0 0 1 0 6m2 4a5 5 0 0 1 3 5v2"/>',
+
+    exam:
+        '<path d="m2 9 10-5 10 5-10 5-10-5Zm4 2v6c4 3 8 3 12 0v-6m4-2v7"/>',
+
+    book:
+        '<path d="M12 5C8 2 4 3 2 4v15c4-2 7-1 10 1 3-2 6-3 10-1V4c-2-1-6-2-10 1v15"/>',
+
+    map:
+        '<path d="m3 5 6-3 6 3 6-3v17l-6 3-6-3-6 3Zm6-3v17m6-14v17"/>',
+
+    home:
+        '<path d="m3 10 9-7 9 7v11h-6v-7H9v7H3Z"/>'
+};
+
+function svg(name){
+    return `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[name]}</svg>`;
+}
+
+const roleLabels = {
+    Curator:'👑 Curator',
+    Head:'🛡️ Head',
+    Dep:'⭐ Dep',
+    INTS:'🎓 INTS',
+    Pending:'⏳ Pending'
+};
+
+const applications = [
+
+    {
+        key:'calculator',
+        name:'Калькулятор среднего состава',
+        icon:'calculator',
+        color:'',
+        path:'/apps/calculator.html'
+    },
+
+    {
+        key:'instructorCalculator',
+        name:'Калькулятор инструкторского состава',
+        icon:'calculator',
+        color:'gold',
+        path:'/apps/instructor-calculator.html'
+    },
+
+    {
+        key:'employees',
+        name:'Сотрудники',
+        icon:'employees',
+        color:'purple',
+        path:'/apps/employees.html'
+    },
+
+    {
+        key:'settings',
+        name:'Настройки',
+        icon:'settings',
+        color:'gray',
+        path:'/apps/settings.html'
+    }
+
+];
+
+const desktop = $('desktop');
+const win = $('window');
+const frame = $('frame');
+const placeholder = $('placeholder');
+
+let loaded = false;
+
+function renderApps(permissions){
+
+    $('apps').replaceChildren();
+
+    const available = applications.filter(
+        app => permissions[app.key] === true
+    );
+
+    available.forEach((app,i)=>{
+
+        const button = document.createElement('button');
+
+        button.className = 'app';
+
+        button.style.animationDelay = `${i*70}ms`;
+
+        button.innerHTML = `
+            <span class="tile ${app.color}">
+                ${svg(app.icon)}
+            </span>
+            <strong>${app.name}</strong>
+            ${app.path ? '' : '<small>Скоро</small>'}
+        `;
+
+        button.onclick = ()=>{
+
+            desktop.hidden = true;
+            win.hidden = false;
+
+            $('appTitle').textContent = app.name;
+
+            placeholder.hidden = !!app.path;
+            frame.hidden = !app.path;
+
+            if(app.path){
+                frame.src = app.path;
+            }else{
+                frame.removeAttribute('src');
+            }
+
+            $('home').focus({preventScroll:true});
+        };
+
+        $('apps').append(button);
+    });
+
+    $('count').textContent =
+        'Доступно: ' + available.length;
+}
+
+async function loadProfile(){
+
+    try{
+
+        const response = await fetch('/api/me',{
+            credentials:'same-origin',
+            cache:'no-store'
+        });
+
+        if(response.status === 401){
+            location.replace('/login');
+            return;
+        }
+
+        if(!response.ok){
+            throw new Error('Ошибка загрузки');
+        }
+
+        const data = await response.json();
+        const user = data.user;
+
+        if(!data.profile_completed){
+            location.replace('/profile');
+            return;
+        }
+
+        if(user.role === 'Pending'){
+            location.replace('/login');
+            return;
+        }
+
+        $('gameName').textContent = user.game_name;
+
+        $('discordName').textContent =
+            '@' + user.username;
+
+        $('role').textContent =
+            roleLabels[user.role] || user.role;
+
+        if(user.avatar){
+
+            const avatar = $('avatar');
+
+            avatar.onerror = ()=>{
+                avatar.hidden = true;
+                $('avatarFallback').hidden = false;
+            };
+
+            avatar.src =
+                'https://cdn.discordapp.com/avatars/'
+                + encodeURIComponent(user.discord_id)
+                + '/'
+                + encodeURIComponent(user.avatar)
+                + '.png?size=128';
+
+            avatar.hidden = false;
+            $('avatarFallback').hidden = true;
+        }
+
+        renderApps(data.apps);
+
+        $('loading').hidden = true;
+        desktop.hidden = false;
+        loaded = true;
+
+    }catch(error){
+
+        loaded = false;
+        desktop.hidden = true;
+        $('loading').hidden = false;
+        $('loading').textContent =
+            'Не удалось загрузить профиль. Обновите страницу.';
+    }
+}
+
+function home(){
+
+    win.hidden = true;
+    frame.removeAttribute('src');
+
+    if(loaded){
+        desktop.hidden = false;
+    }
+
+    loadProfile();
+}
+
+$('home').onclick = home;
+$('home').innerHTML = svg('home');
+
+function setTheme(theme){
+
+    document.body.classList.toggle(
+        'light',
+        theme === 'light'
+    );
+
+    try{
+        localStorage.setItem('pm-theme',theme);
+    }catch(error){}
+}
+
+try{
+    setTheme(
+        localStorage.getItem('pm-theme') === 'light'
+        ? 'light'
+        : 'dark'
+    );
+}catch(error){}
+
+addEventListener('message',event=>{
+
+    if(
+        event.source !== frame.contentWindow ||
+        event.origin !== location.origin
+    ){
+        return;
+    }
+
+    if(
+        event.data?.type === 'pm-theme' &&
+        ['light','dark'].includes(event.data.theme)
+    ){
+        setTheme(event.data.theme);
+    }
+});
+
+function tick(){
+
+    const now = new Date();
+
+    const time = now.toLocaleTimeString('ru-RU',{
+        timeZone:'Europe/Moscow',
+        hour:'2-digit',
+        minute:'2-digit'
+    });
+
+    $('clock').textContent = time;
+    $('statusTime').textContent = time;
+
+    $('date').textContent = now.toLocaleDateString('ru-RU',{
+        timeZone:'Europe/Moscow',
+        month:'long',
+        year:'numeric'
+    });
+
+    $('weekday').textContent = now.toLocaleDateString('ru-RU',{
+        timeZone:'Europe/Moscow',
+        weekday:'long'
+    });
+
+    $('day').textContent = now.toLocaleDateString('ru-RU',{
+        timeZone:'Europe/Moscow',
+        day:'numeric'
+    });
+}
+
+function network(){
+    $('network').textContent =
+        navigator.onLine ? '● Онлайн' : '○ Офлайн';
+}
+
+tick();
+setInterval(tick,1000);
+setInterval(async () => {
+ try { const r = await fetch('/api/me',{cache:'no-store'}); if(r.status===401) location.replace('/login'); } catch {}
+}, 15000);
+
+network();
+
+addEventListener('online',network);
+addEventListener('offline',network);
+
+loadProfile();
+
+</script>
+<script>
+ document.querySelectorAll('form[action="/auth/logout"]').forEach(form => form.addEventListener('submit', async event => {
+   event.preventDefault();
+   try {
+     const response = await fetch('/auth/logout', {method:'POST', credentials:'same-origin'});
+     if (!response.ok && response.status !== 401) throw new Error('logout');
+     window.top.location.replace('/login');
+   } catch { alert('Не удалось выйти. Попробуйте снова.'); }
+ }));
+</script>
+</body>
+</html>
