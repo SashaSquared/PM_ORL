@@ -19,4 +19,24 @@ function render(){visibility();const s=calculate();$('person').textContent=[$('f
 $('app').addEventListener('input',e=>{if(e.target!==$('out'))render()});$('app').addEventListener('change',render);$('generate').onclick=render;$('copy').onclick=async()=>{render();try{await navigator.clipboard.writeText($('out').value);$('notice').textContent='Отчёт скопирован'}catch{$('out').focus();$('out').select();$('notice').textContent='Нажмите Ctrl+C для копирования'}};$('reset').onclick=()=>{if(!confirm('Сбросить все данные отчёта?'))return;for(const el of $('app').querySelectorAll('input,textarea')){if(el.type==='checkbox')el.checked=false;else el.value=el.type==='number'?'0':''}$('promo').selectedIndex=0;$('notice').textContent='';render()};
 async function authorize(){try{const r=await fetch('/api/me',{credentials:'same-origin',cache:'no-store'});if(!r.ok)throw Error();const d=await r.json();if(d.apps?.instructorCalculator!==true)throw Error();$('app').hidden=false;$('access').hidden=true;render()}catch{$('app').hidden=true;$('access').hidden=false;$('access').textContent='Доступ отсутствует или сессия завершена. Вернитесь на рабочий стол.'}}
 authorize();setInterval(authorize,15000);
+
+(function(){
+ const copy=document.getElementById('copy'), panel=document.createElement('div');
+ panel.style.cssText='display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0';
+ const label=document.createElement('label');label.textContent='Отчётная неделя (понедельник): ';
+ const date=document.createElement('input');date.type='date';date.required=true;label.append(date);
+ const button=document.createElement('button');button.type='button';button.textContent='💾 Сохранить отчёт';
+ const status=document.createElement('span');status.setAttribute('role','status');panel.append(label,button,status);copy.parentElement.insertAdjacentElement('afterend',panel);
+ function monday(v){const d=new Date(v+'T00:00:00Z');if(!Number.isFinite(d.getTime()))return '';d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);return d.toISOString().slice(0,10)}
+ date.value=monday(new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Moscow'}));date.onchange=()=>{if(date.value)date.value=monday(date.value)};
+ function sync(){panel.hidden=!weekly();panel.style.display=panel.hidden?'none':'flex'}
+ document.getElementById('promo').addEventListener('change',sync);sync();
+ button.onclick=async()=>{if(!weekly())return;button.disabled=true;status.textContent='Сохранение…';try{
+ render();
+ const payload={report_type:'instructor',game_name:$('fullname').value,static_id:$('static').value,week_start:date.value,remarks:$('remarks').value,report_data:{rows:actions.map(([id])=>({total:Number($('t-'+id).value),rejected:Number($('r-'+id).value)})),seniority:$('seniority').value}};
+ if(!payload.week_start)throw Error('Выберите неделю');
+ const r=await fetch('/api/weekly-reports',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const d=await r.json();if(!r.ok)throw Error(d.error||'Ошибка сохранения');status.textContent='✅ Сохранено · '+d.total_points+' баллов';
+ }catch(e){status.textContent='❌ '+e.message}finally{button.disabled=false}};
+})();
+
 </script></body></html>
