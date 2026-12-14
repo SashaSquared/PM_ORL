@@ -1,6 +1,6 @@
 
 /* =========================================
-   PM OS — SERVER API v1.3.0
+   PM OS — SERVER API v1.3.1
    Created by A & A Mercury
    ========================================= */
 
@@ -19,7 +19,7 @@ const appPermissions = {
         'Curator', 'Head', 'Dep'
     ],
     '/apps/employees.html': [
-        'Curator', 'Head'
+        'Curator', 'Head', 'Dep'
     ]
 };
 
@@ -191,6 +191,7 @@ async function current(req, env) {
             ON u.discord_id = s.discord_id
         WHERE s.token_hash = ?
         AND s.expires_at > ?
+        AND u.is_blocked = 0
     `).bind(
         await hash(token),
         Math.floor(Date.now() / 1000)
@@ -325,7 +326,7 @@ export default {
 
                 return json({
                     service: 'PM OS',
-                    version: '1.3.0',
+                    version: '1.3.1',
                     status: 'ok',
                     database: 'connected',
 
@@ -523,15 +524,18 @@ export default {
                             expires_at
                         )
 
-                        VALUES (?, ?, ?)
+                        SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE discord_id = ? AND is_blocked = 0)
                     `).bind(
                         await hash(session),
                         p.id,
-                        expiry
+                        expiry,
+                        p.id
                     )
                 );
 
                 await env.DB.batch(statements);
+                const account = await env.DB.prepare('SELECT is_blocked FROM users WHERE discord_id = ?').bind(p.id).first();
+                if (account?.is_blocked) return redirect('/login?blocked=1', [cookie('pm_state','',0),cookie('pm_session','',0)]);
 
                 return redirect('/', [
                     cookie('pm_state', '', 0),
@@ -652,7 +656,7 @@ export default {
 
             if (
                 method === 'POST' &&
-                req.headers.get('Origin') !== url.origin
+                req.headers.get('Origin') !== url.origin && !(path === '/auth/logout' && req.headers.get('Sec-Fetch-Site') === 'same-origin' && [null,'null'].includes(req.headers.get('Origin')))
             ) {
                 return json({
                     error: 'Invalid origin'
@@ -794,7 +798,7 @@ export default {
                 method === 'GET'
             ) {
 
-                if (!['Curator', 'Head'].includes(u.role)) {
+                if (!['Curator', 'Head', 'Dep'].includes(u.role)) {
                     return json({
                         error: 'Forbidden'
                     }, 403);
@@ -811,107 +815,37 @@ export default {
                         created_at,
                         last_login,
                         assigned_by,
-                        assigned_at
+                        assigned_at, is_blocked, blocked_at, blocked_by
                     FROM users
+                    WHERE (? = 'Curator' OR is_blocked = 0)
+                    AND (? != 'Dep' OR role IN ('Pending','INTS'))
                     ORDER BY created_at DESC
-                `).all();
+                `).bind(u.role,u.role).all();
 
                 return json({
                     users: result.results
                 });
             }
 
-            /* =================================
-               НАЗНАЧЕНИЕ ДОЛЖНОСТЕЙ
-               ================================= */
-
-            if (
-                path === '/api/users/role' &&
-                method === 'POST'
-            ) {
-
-                if (!['Curator', 'Head'].includes(u.role)) {
-                    return json({
-                        error: 'Forbidden'
-                    }, 403);
+            if (method === 'POST' && ['/api/users/role','/api/users/block','/api/users/restore'].includes(path)) {
+                const body = await req.json().catch(() => null);
+                const id = body?.discord_id;
+                if (typeof id !== 'string' || !/^\d+$/.test(id) || id === u.discord_id || id === env.CURATOR_ID) return json({error:'Недопустимый сотрудник'},400);
+                const actor = `EXISTS (SELECT 1 FROM users a WHERE a.discord_id = ? AND a.role = ? AND a.is_blocked = 0)`;
+                let result;
+                if (path === '/api/users/role') {
+                    const allowed = {Curator:['Head','Dep','INTS'],Head:['Dep','INTS'],Dep:['INTS']}[u.role] || [];
+                    if (!allowed.includes(body.role)) return json({error:'Нет полномочий'},403);
+                    result = await env.DB.prepare(`UPDATE users SET role=?, assigned_by=?, assigned_at=CURRENT_TIMESTAMP WHERE discord_id=? AND is_blocked=0 AND role!='Curator' AND (?='Curator' OR (?='Head' AND role IN ('Pending','Dep','INTS')) OR (?='Dep' AND role='Pending')) AND ${actor}`).bind(body.role,u.discord_id,id,u.role,u.role,u.role,u.discord_id,u.role).run();
+                } else if (path === '/api/users/block') {
+                    const update = env.DB.prepare(`UPDATE users SET is_blocked=1, blocked_at=CURRENT_TIMESTAMP, blocked_by=? WHERE discord_id=? AND is_blocked=0 AND role!='Curator' AND (?='Curator' OR (?='Head' AND role IN ('Dep','INTS')) OR (?='Dep' AND role='INTS')) AND ${actor}`).bind(u.discord_id,id,u.role,u.role,u.role,u.discord_id,u.role);
+                    const revoke = env.DB.prepare(`DELETE FROM sessions WHERE discord_id=? AND EXISTS (SELECT 1 FROM users WHERE discord_id=? AND is_blocked=1)`).bind(id,id);
+                    [result] = await env.DB.batch([update,revoke]);
+                } else {
+                    if (u.role !== 'Curator') return json({error:'Нет полномочий'},403);
+                    result = await env.DB.prepare(`UPDATE users SET is_blocked=0, blocked_at=NULL, blocked_by=NULL WHERE discord_id=? AND is_blocked=1 AND role!='Curator' AND ${actor}`).bind(id,u.discord_id,u.role).run();
                 }
-
-                let b;
-
-                try {
-                    b = await req.json();
-
-                } catch {
-                    return json({
-                        error: 'Invalid request'
-                    }, 400);
-                }
-
-                if (
-                    !b ||
-                    typeof b.discord_id !== 'string' ||
-                    !roles.includes(b.role) ||
-                    b.role === 'Curator' ||
-                    b.discord_id === env.CURATOR_ID ||
-                    b.discord_id === u.discord_id
-                ) {
-
-                    return json({
-                        error: 'Invalid role assignment'
-                    }, 400);
-                }
-
-                if (
-                    u.role === 'Head' &&
-                    !['Pending', 'INTS', 'Dep'].includes(b.role)
-                ) {
-
-                    return json({
-                        error: 'Forbidden'
-                    }, 403);
-                }
-
-                const result = await env.DB.prepare(`
-                    UPDATE users
-
-                    SET
-                        role = ?,
-                        assigned_by = ?,
-                        assigned_at = CURRENT_TIMESTAMP
-
-                    WHERE discord_id = ?
-                    AND role != 'Curator'
-
-                    AND (
-                        ? = 'Curator'
-                        OR role IN ('Pending', 'INTS', 'Dep')
-                    )
-
-                    AND EXISTS (
-                        SELECT 1
-                        FROM users
-                        WHERE discord_id = ?
-                        AND role = ?
-                    )
-
-                `).bind(
-                    b.role,
-                    u.discord_id,
-                    b.discord_id,
-                    u.role,
-                    u.discord_id,
-                    u.role
-                ).run();
-
-                if (result.meta.changes) {
-                    return json({
-                        ok: true
-                    });
-                }
-
-                return json({
-                    error: 'User not found or protected'
-                }, 403);
+                return result.meta.changes ? json({ok:true}) : json({error:'Нет полномочий или сотрудник недоступен'},403);
             }
 
             return json({
