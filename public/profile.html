@@ -325,6 +325,9 @@ button:disabled {
             буквами, а не имя пользователя Discord.
         </div>
 
+        <label for="staticId">Static ID</label>
+        <input id="staticId" inputmode="numeric" pattern="[0-9]{1,20}" maxlength="20" placeholder="Static ID персонажа">
+        <div class="hint">Для автоматического учёта недельников инструкторов заполните Static ID.</div>
         <div class="message"
              id="message"
              role="status"></div>
@@ -420,6 +423,7 @@ async function loadProfile() {
         }
 
         $('gameName').value = user.game_name || '';
+        $('staticId').value = user.static_id || '';
 
         if (data.profile_completed) {
 
@@ -503,7 +507,7 @@ $('profileForm').addEventListener(
                 },
 
                 body: JSON.stringify({
-                    game_name: name
+                    game_name: name, static_id: $('staticId').value.trim()
                 })
             });
 
