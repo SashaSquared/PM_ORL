@@ -102,13 +102,12 @@ export default {
 
             // Главная страница API
 
-            if (path === '/' && method === 'GET') {
-                return json({
-                    service: 'PM OS',
-                    status: 'online',
-                    login: '/auth/login'
-                });
-            }
+         if (
+    (path === '/' || path === '/index.html') &&
+    method === 'GET'
+) {
+    return env.ASSETS.fetch(req);
+}
 
             // Проверка работоспособности сервера
 
