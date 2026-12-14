@@ -385,6 +385,7 @@ async function checkSession() {
 
         if (response.status === 401) {
             showScreen('login');
+            if (new URLSearchParams(location.search).get('blocked') === '1') { const notice = document.createElement('p'); notice.textContent = 'Доступ отозван. Обратитесь к куратору.'; notice.style.color = '#efaaaa'; document.body.prepend(notice); }
             return;
         }
 
@@ -445,5 +446,15 @@ checkSession();
 
 </script>
 
+<script>
+ document.querySelectorAll('form[action="/auth/logout"]').forEach(form => form.addEventListener('submit', async event => {
+   event.preventDefault();
+   try {
+     const response = await fetch('/auth/logout', {method:'POST', credentials:'same-origin'});
+     if (!response.ok && response.status !== 401) throw new Error('logout');
+     window.top.location.replace('/login');
+   } catch { alert('Не удалось выйти. Попробуйте снова.'); }
+ }));
+</script>
 </body>
 </html>
