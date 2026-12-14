@@ -60,10 +60,13 @@ async function hash(s) {
 const cookie = (name, value, age) =>
     `${name}=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${age}`;
 
+// Заголовки безопасности
+
 const headers = {
     'Cache-Control': 'no-store',
     'Referrer-Policy': 'no-referrer',
-    'X-Content-Type-Options': 'nosniff'
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'SAMEORIGIN'
 };
 
 // JSON-ответ
@@ -74,6 +77,7 @@ const json = (data, status = 200) =>
 // Перенаправление
 
 function redirect(url, cookies = []) {
+
     const h = new Headers({
         ...headers,
         Location: url
@@ -92,6 +96,7 @@ function redirect(url, cookies = []) {
 // Чтение cookies
 
 function readCookie(req, name) {
+
     return (req.headers.get('Cookie') || '')
         .split(';')
         .map(x => x.trim())
@@ -102,20 +107,53 @@ function readCookie(req, name) {
 // Проверка доступа к приложению
 
 function canAccess(path, role) {
-    return appPermissions[path]?.includes(role) || false;
+
+    return Object.hasOwn(appPermissions, path)
+        && appPermissions[path].includes(role);
+}
+
+// Определение адреса приложения
+
+function getAppPath(path) {
+
+    const normalized = path.replace(/\/$/, '');
+
+    if (Object.hasOwn(appPermissions, normalized)) {
+        return normalized;
+    }
+
+    if (
+        Object.hasOwn(
+            appPermissions,
+            normalized + '.html'
+        )
+    ) {
+        return normalized + '.html';
+    }
+
+    return null;
 }
 
 // Выдача файлов планшета
 
-async function serveAsset(req, env) {
-    const response = await env.ASSETS.fetch(req);
+async function serveAsset(req, env, path) {
+
+    const assetUrl = new URL(req.url);
+
+    assetUrl.pathname = path;
+    assetUrl.search = '';
+
+    const response = await env.ASSETS.fetch(
+        new Request(assetUrl.toString(), {
+            method: req.method
+        })
+    );
 
     const h = new Headers(response.headers);
 
-    h.set('Cache-Control', 'no-store');
-    h.set('X-Content-Type-Options', 'nosniff');
-    h.set('Referrer-Policy', 'no-referrer');
-    h.set('X-Frame-Options', 'SAMEORIGIN');
+    for (const [key, value] of Object.entries(headers)) {
+        h.set(key, value);
+    }
 
     return new Response(response.body, {
         status: response.status,
@@ -127,6 +165,7 @@ async function serveAsset(req, env) {
 // Проверка текущего пользователя
 
 async function current(req, env) {
+
     const token = readCookie(req, 'pm_session');
 
     if (!/^[a-f0-9]{64}$/.test(token)) {
@@ -151,9 +190,15 @@ async function current(req, env) {
     ).first();
 
     if (u) {
+
         if (u.discord_id === env.CURATOR_ID) {
             u.role = 'Curator';
+
         } else if (u.role === 'Curator') {
+            u.role = 'Pending';
+        }
+
+        if (!roles.includes(u.role)) {
             u.role = 'Pending';
         }
     }
@@ -162,29 +207,24 @@ async function current(req, env) {
 }
 
 /* =========================================
-   ОСНОВНОЙ СЕРВЕР
+   ОСНОВНОЙ СЕРВЕР PM OS
    ========================================= */
 
 export default {
+
     async fetch(req, env) {
+
         try {
+
             const url = new URL(req.url);
             const path = url.pathname;
             const method = req.method;
 
-            /* =================================
-               РАБОЧИЙ ПЛАНШЕТ
-               ================================= */
-
-            if (
-                (path === '/' || path === '/index.html') &&
-                method === 'GET'
-            ) {
-                return serveAsset(req, env);
-            }
+            const isRead =
+                method === 'GET' || method === 'HEAD';
 
             /* =================================
-               ПРОВЕРКА СЕРВЕРА
+               ПРОВЕРКА РАБОТОСПОСОБНОСТИ
                ================================= */
 
             if (path === '/health' && method === 'GET') {
@@ -213,7 +253,10 @@ export default {
                ВХОД ЧЕРЕЗ DISCORD
                ================================= */
 
-            if (path === '/auth/login' && method === 'GET') {
+            if (
+                path === '/auth/login' &&
+                method === 'GET'
+            ) {
 
                 const state = random();
 
@@ -250,9 +293,9 @@ export default {
                     state !== url.searchParams.get('state') ||
                     !url.searchParams.get('code')
                 ) {
-                    return json({
-                        error: 'Ошибка авторизации. Попробуйте войти повторно.'
-                    }, 400);
+                    return redirect('/login', [
+                        cookie('pm_state', '', 0)
+                    ]);
                 }
 
                 // Получение токена Discord
@@ -311,7 +354,7 @@ export default {
                     }, 502);
                 }
 
-                // Назначение роли
+                // Назначение начальной роли
 
                 const role = p.id === env.CURATOR_ID
                     ? 'Curator'
@@ -322,9 +365,12 @@ export default {
                 const expiry =
                     Math.floor(Date.now() / 1000) + 86400;
 
+                const oldSession =
+                    readCookie(req, 'pm_session');
+
                 // Сохранение пользователя
 
-                await env.DB.batch([
+                const statements = [
 
                     env.DB.prepare(`
                         INSERT INTO users (
@@ -369,9 +415,26 @@ export default {
                         WHERE expires_at <= ?
                     `).bind(
                         Math.floor(Date.now() / 1000)
-                    ),
+                    )
+                ];
 
-                    // Создание новой сессии
+                // Удаление предыдущей сессии браузера
+
+                if (/^[a-f0-9]{64}$/.test(oldSession)) {
+
+                    statements.push(
+                        env.DB.prepare(`
+                            DELETE FROM sessions
+                            WHERE token_hash = ?
+                        `).bind(
+                            await hash(oldSession)
+                        )
+                    );
+                }
+
+                // Создание новой сессии
+
+                statements.push(
 
                     env.DB.prepare(`
                         INSERT INTO sessions (
@@ -386,9 +449,9 @@ export default {
                         p.id,
                         expiry
                     )
-                ]);
+                );
 
-                // Возвращение на рабочий планшет
+                await env.DB.batch(statements);
 
                 return redirect('/', [
                     cookie('pm_state', '', 0),
@@ -397,15 +460,67 @@ export default {
             }
 
             /* =================================
-               ПРОВЕРКА АВТОРИЗАЦИИ
+               ПРОВЕРКА ТЕКУЩЕЙ СЕССИИ
                ================================= */
 
             const u = await current(req, env);
 
-            if (!u) {
-                return json({
-                    error: 'Unauthorized'
-                }, 401);
+            /* =================================
+               ЭКРАН АВТОРИЗАЦИИ
+               ================================= */
+
+            if (
+                isRead &&
+                (
+                    path === '/login' ||
+                    path === '/login.html' ||
+                    path === '/login/'
+                )
+            ) {
+
+                if (u && u.role !== 'Pending') {
+                    return redirect('/');
+                }
+
+                return serveAsset(
+                    req,
+                    env,
+                    '/login'
+                );
+            }
+
+            /* =================================
+               РАБОЧИЙ СТОЛ
+               ================================= */
+
+            if (
+                isRead &&
+                (
+                    path === '/' ||
+                    path === '/index' ||
+                    path === '/index.html'
+                )
+            ) {
+
+                // Пользователь не авторизован
+
+                if (!u) {
+                    return redirect('/login');
+                }
+
+                // Пользователь ожидает должность
+
+                if (u.role === 'Pending') {
+                    return redirect('/login');
+                }
+
+                // Пользователь имеет доступ
+
+                return serveAsset(
+                    req,
+                    env,
+                    '/'
+                );
             }
 
             /* =================================
@@ -414,33 +529,125 @@ export default {
 
             if (
                 path.startsWith('/apps/') &&
-                method === 'GET'
+                isRead
             ) {
 
-                if (!canAccess(path, u.role)) {
+                if (!u) {
+                    return redirect('/login');
+                }
+
+                const appPath = getAppPath(path);
+
+                if (!appPath) {
+                    return json({
+                        error: 'Application not found'
+                    }, 404);
+                }
+
+                if (!canAccess(appPath, u.role)) {
 
                     return new Response(
-                        'Доступ к приложению запрещён',
+                        `<!DOCTYPE html>
+                        <html lang="ru">
+                        <head>
+                            <meta charset="UTF-8">
+                            <meta name="viewport"
+                                  content="width=device-width, initial-scale=1.0">
+                            <title>PM OS — Доступ запрещён</title>
+                            <style>
+                                body {
+                                    margin: 0;
+                                    min-height: 100vh;
+                                    display: grid;
+                                    place-items: center;
+                                    background: #0b1728;
+                                    color: #eef4ff;
+                                    font-family: Arial, sans-serif;
+                                    text-align: center;
+                                }
+
+                                main {
+                                    padding: 30px;
+                                }
+
+                                h1 {
+                                    color: #d3b77d;
+                                }
+
+                                p {
+                                    color: #a4b5c9;
+                                    line-height: 1.7;
+                                }
+
+                                a {
+                                    display: inline-block;
+                                    padding: 12px 24px;
+                                    margin-top: 15px;
+                                    color: #d3b77d;
+                                    border: 1px solid #d3b77d;
+                                    border-radius: 10px;
+                                    text-decoration: none;
+                                }
+                            </style>
+                        </head>
+
+                        <body>
+                            <main>
+                                <div style="font-size:48px">
+                                    🔒
+                                </div>
+
+                                <h1>Доступ запрещён</h1>
+
+                                <p>
+                                    Ваша должность не предусматривает
+                                    доступ к данному приложению.
+                                </p>
+
+                                <a href="/" target="_top">
+                                    Рабочий стол
+                                </a>
+                            </main>
+                        </body>
+                        </html>`,
+
                         {
                             status: 403,
 
                             headers: {
                                 ...headers,
                                 'Content-Type':
-                                    'text/plain; charset=utf-8'
+                                    'text/html; charset=utf-8'
                             }
                         }
                     );
                 }
 
-                return serveAsset(req, env);
+                return serveAsset(
+                    req,
+                    env,
+                    appPath.replace(/\.html$/, '')
+                );
+            }
+
+            /* =================================
+               ЗАЩИТА API
+               ================================= */
+
+            if (!u) {
+                return json({
+                    error: 'Unauthorized'
+                }, 401);
             }
 
             /* =================================
                ЛИЧНЫЙ ПРОФИЛЬ
                ================================= */
 
-            if (path === '/api/me' && method === 'GET') {
+            if (
+                path === '/api/me' &&
+                method === 'GET'
+            ) {
 
                 return json({
                     user: u,
@@ -478,6 +685,7 @@ export default {
                 method === 'POST' &&
                 req.headers.get('Origin') !== url.origin
             ) {
+
                 return json({
                     error: 'Invalid origin'
                 }, 403);
@@ -501,7 +709,7 @@ export default {
                     )
                 ).run();
 
-                return redirect('/', [
+                return redirect('/login', [
                     cookie('pm_session', '', 0)
                 ]);
             }
@@ -516,6 +724,7 @@ export default {
             ) {
 
                 if (!['Curator', 'Head'].includes(u.role)) {
+
                     return json({
                         error: 'Forbidden'
                     }, 403);
@@ -542,7 +751,7 @@ export default {
             }
 
             /* =================================
-               НАЗНАЧЕНИЕ РОЛЕЙ
+               НАЗНАЧЕНИЕ ДОЛЖНОСТЕЙ
                ================================= */
 
             if (
@@ -551,6 +760,7 @@ export default {
             ) {
 
                 if (!['Curator', 'Head'].includes(u.role)) {
+
                     return json({
                         error: 'Forbidden'
                     }, 403);
@@ -559,14 +769,17 @@ export default {
                 let b;
 
                 try {
+
                     b = await req.json();
+
                 } catch {
+
                     return json({
                         error: 'Invalid request'
                     }, 400);
                 }
 
-                // Защита суперпользователя
+                // Защита Curator
 
                 if (
                     !b ||
@@ -576,6 +789,7 @@ export default {
                     b.discord_id === env.CURATOR_ID ||
                     b.discord_id === u.discord_id
                 ) {
+
                     return json({
                         error: 'Invalid role assignment'
                     }, 400);
@@ -587,12 +801,13 @@ export default {
                     u.role === 'Head' &&
                     !['Pending', 'INTS', 'Dep'].includes(b.role)
                 ) {
+
                     return json({
                         error: 'Forbidden'
                     }, 403);
                 }
 
-                // Обновление роли сотрудника
+                // Обновление должности
 
                 const result = await env.DB.prepare(`
                     UPDATE users
@@ -627,6 +842,7 @@ export default {
                 ).run();
 
                 if (result.meta.changes) {
+
                     return json({
                         ok: true
                     });
