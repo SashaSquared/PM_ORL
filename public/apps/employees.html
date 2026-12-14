@@ -442,8 +442,16 @@ function allowedRoles(user){
 }
 function canEdit(user){ return allowedRoles(user).length > 0; }
 function canBlock(user){ return !user.is_blocked && user.discord_id !== me.discord_id && ({Curator:['Head','Dep','INTS','Pending'],Head:['Dep','INTS'],Dep:['INTS']}[me.role] || []).includes(user.role); }
+function canManageBlocked(user){return !!user.is_blocked && user.discord_id!==me.discord_id && ({Curator:['Head','Dep','INTS','Pending'],Head:['Dep','INTS'],Dep:['INTS']}[me.role]||[]).includes(user.role);}
+async function deleteAccount(user){
+ if(busy || !canManageBlocked(user) || !confirm('Удалить аккаунт '+(user.game_name||user.username)+' навсегда? Профиль и сессии будут удалены. История отчётов сохранится.')) return;
+ busy=true;
+ try {await api('/api/users/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({discord_id:user.discord_id,confirm:true})});}
+ catch(e){alert(e.message);}
+ finally{busy=false;await loadUsers();}
+}
 async function accessChange(user,restore){
- if(busy || !confirm((restore?'Восстановить доступ: ':'Отозвать доступ: ')+(user.game_name || user.username)+'?')) return;
+ if(busy || !confirm((restore?'Выдать доступ: ':'Отозвать доступ: ')+(user.game_name || user.username)+'?')) return;
  busy=true;
  try { await api('/api/users/'+(restore?'restore':'block'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({discord_id:user.discord_id})}); }
  catch(e){ alert(e.message); }
@@ -640,7 +648,7 @@ function render(){
 
         if (user.is_blocked) {
 
- if(me.role==='Curator'){ const btn=element('button','restore','Восстановить доступ'); btn.onclick=()=>accessChange(user,true); actions.append(btn); }
+ if(canManageBlocked(user)){ const btn=element('button','restore','Выдать доступ'); btn.onclick=()=>accessChange(user,true); actions.append(btn); const del=element('button','danger','Удалить навсегда'); del.onclick=()=>deleteAccount(user); actions.append(del); }
  } else if(canBlock(user)){ const btn=element('button','danger','Отозвать доступ'); btn.onclick=()=>accessChange(user,false); actions.append(btn); }
  if(actions.childElementCount) card.append(actions);
 
