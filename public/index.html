@@ -489,14 +489,15 @@ footer{
     *{animation:none!important;transition:none!important}
 }
 </style>
-</head>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap">
+<style>html body,html body *:not(svg):not(svg *){font-family:Onest,system-ui,sans-serif!important}button,input,select,textarea{font-family:Onest,system-ui,sans-serif!important}button:focus-visible{outline:2px solid var(--gold,#d3b77d);outline-offset:3px}button{transition:background .18s,border-color .18s,transform .18s} @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}</style><style>.tile{background:linear-gradient(145deg,#315b7a,#18364f);box-shadow:0 6px 18px #0002;border-radius:22px}.tile.gold{background:linear-gradient(145deg,#786644,#443a2b)}.tile.green{background:linear-gradient(145deg,#34645d,#203f3c)}.tile.purple{background:linear-gradient(145deg,#595a82,#343752)}.tile.gray{background:linear-gradient(145deg,#52697b,#304253)}.tile svg{width:36px;height:36px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}.period-range{font-size:clamp(17px,2vw,26px);font-weight:700;margin-bottom:8px}.period-state{color:var(--gold);font-size:13px;font-weight:600;margin-top:12px}.clock-widget p{font-size:12px}.app strong{font-weight:600;line-height:1.45}</style></head>
 
 <body>
 
 <div class="shell">
 
 <header>
-    <span id="statusTime">--:--</span>
+    <span>PARAMEDICS</span>
     <span>EMS / PM OS</span>
     <span id="network">● Онлайн</span>
 </header>
@@ -539,10 +540,7 @@ footer{
 
         <div class="brand widget">
 
-            <svg class="crest" viewBox="0 0 64 64">
-                <path d="M32 4 56 13v19c0 14-14 23-24 28C22 55 8 46 8 32V13Z"/>
-                <path d="M27 17h10v10h10v10H37v10H27V37H17V27h10Z"/>
-            </svg>
+            <svg class="crest" viewBox="0 0 64 64"><path d="M25 4h14v16l14-8 7 12-14 8 14 8-7 12-14-8v16H25V44l-14 8-7-12 14-8-14-8 7-12 14 8Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M32 13v39M36 17c-15-5-17 8-4 12s13 10 0 14c-6 2-6 5-1 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="36" cy="17" r="2.3" fill="currentColor" stroke="none"/></svg>
 
             <div>
                 <div class="eyebrow">
@@ -557,7 +555,7 @@ footer{
         </div>
 
         <div class="widget clock-widget">
-            <div class="clock" id="clock">--:--</div>
+            <div class="widget-label">Отчётный период</div><div class="period-range" id="periodRange"></div><p id="periodDeadline"></p><div class="period-state" id="periodState"></div>
         </div>
 
         <div class="widget">
@@ -605,7 +603,8 @@ footer{
 const $ = id => document.getElementById(id);
 
 const icons = {
-    reports:'<rect x="5" y="4" width="14" height="18" rx="2"/><path d="M9 4V2h6v2M8 10h8M8 14h8M8 18h5"/>',
+    instructor:'<rect x="5" y="4" width="14" height="18" rx="2"/><rect x="9" y="2" width="6" height="4" rx="1"/><path d="m8 13 3 3 5-6"/>',
+    reports:'<path d="M4 3v18h17M8 16v-4m5 4V8m5 8V5"/>' ,
 
     settings:
         '<circle cx="12" cy="12" r="3"/><path d="M10 2h4l1 3 3 1 3 3-2 3 2 3-3 3-3 1-1 3h-4l-1-3-3-1-3-3 2-3-2-3 3-3 3-1Z"/>',
@@ -654,7 +653,7 @@ const applications = [
     {
         key:'instructorCalculator',
         name:'Калькулятор инструкторского состава',
-        icon:'calculator',
+        icon:'instructor',
         color:'gold',
         path:'/apps/instructor-calculator.html'
     },
@@ -663,7 +662,7 @@ const applications = [
         key:'weeklyReports',
         name:'Еженедельные отчёты',
         icon:'reports',
-        color:'gold',
+        color:'green',
         path:'/apps/weekly-reports.html'
     },
     {
@@ -879,8 +878,13 @@ function tick(){
         minute:'2-digit'
     });
 
-    $('clock').textContent = time;
-    $('statusTime').textContent = time;
+    const d = new Date(now.toLocaleDateString('sv-SE',{timeZone:'Europe/Moscow'})+'T00:00:00Z');
+    const weekday=(d.getUTCDay()+6)%7;
+    const start=new Date(d);start.setUTCDate(d.getUTCDate()-weekday);
+    const at=n=>{const x=new Date(start);x.setUTCDate(x.getUTCDate()+n);return x.toLocaleDateString('ru-RU',{day:'numeric',month:'long',timeZone:'UTC'})};
+    $('periodRange').textContent=at(0)+' — '+at(6);
+    $('periodDeadline').textContent=at(3)+' 00:00 — '+at(5)+' 23:59';
+    $('periodState').textContent=weekday<3?'Приём ещё не открыт':weekday<=5?'Приём отчётов открыт':'Приём завершён';
 
     $('date').textContent = now.toLocaleDateString('ru-RU',{
         timeZone:'Europe/Moscow',
