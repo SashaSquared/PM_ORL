@@ -334,7 +334,7 @@ export default {
 
                 return json({
                     service: 'PM OS',
-                    version: '1.7.2',
+                    version: '1.7.3',
                     status: 'ok',
                     database: 'connected',
 
@@ -894,12 +894,22 @@ export default {
                 return results[2].meta.changes?json({ok:true}):json({error:'Редакция изменилась, обновите страницу'},409);
             }
 
+            if (path === '/api/seniority' && method === 'POST') {
+                if (!['Curator','Head','Dep','INTS'].includes(u.role)) return json({error:'Нет доступа'},403);
+                const b=await req.json().catch(()=>null), sid=String(b?.static_id??''), date=String(b?.date??'');
+                const d=new Date(date+'T00:00:00Z');
+                if (!/^\d{1,20}$/.test(sid)||!/^\d{4}-\d{2}-\d{2}$/.test(date)||isNaN(d)||d.toISOString().slice(0,10)!==date) return json({error:'Некорректная дата или Static ID'},400);
+                const row=await env.DB.prepare('SELECT id FROM weekly_reports WHERE static_id=? AND norm_completed=1 LIMIT 1').bind(sid).first();
+                if(!row)return json({error:'Отчёт не найден'},404);
+                await env.DB.prepare('INSERT INTO employee_seniority(static_id,service_date) VALUES (?,?) ON CONFLICT(static_id) DO UPDATE SET service_date=excluded.service_date').bind(sid,date).run();
+                return json({ok:true});
+            }
             if (path === '/api/weekly-reports') {
                 if (!canAccess('/apps/weekly-reports.html',u.role)) return json({error:'Нет доступа'},403);
                 if (method === 'GET') {
                     const week = url.searchParams.get('week');
                     if (!validWeek(week)) return json({error:'Некорректная неделя'},400);
-                    const rows = await env.DB.prepare('SELECT * FROM weekly_reports WHERE week_start=? ORDER BY total_points DESC').bind(week).all();
+                    const rows = await env.DB.prepare('SELECT r.*, s.service_date FROM weekly_reports r LEFT JOIN employee_seniority s ON s.static_id=r.static_id WHERE r.week_start=? ORDER BY r.total_points DESC').bind(week).all();
                     const roster = await env.DB.prepare("SELECT game_name,static_id FROM users WHERE role='INTS' AND is_blocked=0 ORDER BY game_name").all();
                     return json({reports:rows.results.map(r=>({...r,can_edit:canEditReport(u,r),can_delete:canDeleteReport(u,r)})),instructors:roster.results});
                 }
@@ -989,7 +999,9 @@ export default {
                 if (path === '/api/users/role') {
                     const allowed = {Curator:['Head','Dep','INTS'],Head:['Dep','INTS'],Dep:['INTS']}[u.role] || [];
                     if (!allowed.includes(body.role)) return json({error:'Нет полномочий'},403);
-                    result = await env.DB.prepare(`UPDATE users SET role=?, assigned_by=?, assigned_at=CURRENT_TIMESTAMP WHERE discord_id=? AND is_blocked=0 AND role!='Curator' AND (?='Curator' OR (?='Head' AND role IN ('Pending','Dep','INTS')) OR (?='Dep' AND role='Pending')) AND ${actor}`).bind(body.role,u.discord_id,id,u.role,u.role,u.role,u.discord_id,u.discord_id === env.CURATOR_ID ? 'Curator' : u.role).run();
+                    const targets = {Curator:['Pending','Head','Dep','INTS'],Head:['Pending','Dep','INTS'],Dep:['Pending']}[u.role] || [];
+                    const marks = targets.map(()=>'?').join(',');
+                    result = await env.DB.prepare(`UPDATE users SET role=?, assigned_by=?, assigned_at=CURRENT_TIMESTAMP WHERE discord_id=? AND is_blocked=0 AND role IN (${marks}) AND ${actor}`).bind(body.role,u.discord_id,id,...targets,u.discord_id,u.discord_id === env.CURATOR_ID ? 'Curator' : u.role).run();
                 } else if (path === '/api/users/block') {
                     const update = env.DB.prepare(`UPDATE users SET is_blocked=1, blocked_at=CURRENT_TIMESTAMP, blocked_by=? WHERE discord_id=? AND is_blocked=0 AND role!='Curator' AND (?='Curator' OR (?='Head' AND role IN ('Dep','INTS')) OR (?='Dep' AND role='INTS')) AND ${actor}`).bind(u.discord_id,id,u.role,u.role,u.role,u.discord_id,u.discord_id === env.CURATOR_ID ? 'Curator' : u.role);
                     const revoke = env.DB.prepare(`DELETE FROM sessions WHERE discord_id=? AND EXISTS (SELECT 1 FROM users WHERE discord_id=? AND is_blocked=1)`).bind(id,id);
