@@ -675,7 +675,7 @@ async function loadUsers(){
 
         me = profile.user;
 
-        if(!['Curator','Head','Dep'].includes(me.role)){
+        if(!['Curator','Head','Dep','INTS'].includes(me.role)){
 
             throw new Error('Доступ запрещён');
         }
