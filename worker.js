@@ -3,7 +3,7 @@ function canEditReport(u,r){return ['Curator','Head','Dep'].includes(u.role)|| (
 function canDeleteReport(u,r){return ['Curator','Head','Dep'].includes(u.role)||(u.role==='INTS'&&r.report_type==='main');}
 
 /* =========================================
-   PM OS — SERVER API v1.4.4
+   PM OS — SERVER API v1.4.5
    Created by A & A Mercury
    ========================================= */
 
@@ -23,7 +23,7 @@ const appPermissions = {
         'Curator', 'Head', 'Dep'
     ],
     '/apps/employees.html': [
-        'Curator', 'Head', 'Dep'
+        'Curator', 'Head', 'Dep', 'INTS'
     ]
 };
 
@@ -333,7 +333,7 @@ export default {
 
                 return json({
                     service: 'PM OS',
-                    version: '1.4.4',
+                    version: '1.4.5',
                     status: 'ok',
                     database: 'connected',
 
@@ -872,7 +872,7 @@ export default {
                 method === 'GET'
             ) {
 
-                if (!['Curator', 'Head', 'Dep'].includes(u.role)) {
+                if (!['Curator', 'Head', 'Dep', 'INTS'].includes(u.role)) {
                     return json({
                         error: 'Forbidden'
                     }, 403);
@@ -892,7 +892,7 @@ export default {
                         assigned_at, is_blocked, blocked_at, blocked_by
                     FROM users
                     WHERE (is_blocked = 0 OR ? = 'Curator' OR (? = 'Head' AND role IN ('Dep','INTS')) OR (? = 'Dep' AND role = 'INTS'))
-                    AND (? != 'Dep' OR role IN ('Pending','INTS'))
+                    AND (? != 'INTS' OR role != 'Pending')
                     ORDER BY created_at DESC
                 `).bind(u.role,u.role,u.role,u.role).all();
 
