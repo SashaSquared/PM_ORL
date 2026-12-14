@@ -1645,7 +1645,27 @@ applyOSTheme();window.addEventListener('storage',e=>{if(e.key==='pm-theme')apply
 
         document.addEventListener('DOMContentLoaded', init);
         window.addEventListener('pagehide',()=>{clearTimeout(saveTimeout);saveState()});
-    </script>
+    
+(function(){
+ const copy=document.getElementById('copyBtn'), panel=document.createElement('div');
+ panel.style.cssText='display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0';
+ const label=document.createElement('label');label.textContent='Отчётная неделя (понедельник): ';
+ const date=document.createElement('input');date.type='date';date.required=true;label.append(date);
+ const button=document.createElement('button');button.type='button';button.textContent='💾 Сохранить отчёт';
+ const status=document.createElement('span');status.setAttribute('role','status');panel.append(label,button,status);copy.parentElement.insertAdjacentElement('afterend',panel);
+ function monday(v){const d=new Date(v+'T00:00:00Z');if(!Number.isFinite(d.getTime()))return '';d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);return d.toISOString().slice(0,10)}
+ date.value=monday(new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Moscow'}));date.onchange=()=>{if(date.value)date.value=monday(date.value)};
+ function sync(){panel.hidden=!isWeekly();panel.style.display=panel.hidden?'none':'flex'}
+ document.getElementById('promo').addEventListener('change',sync);sync();
+ button.onclick=async()=>{if(!isWeekly())return;button.disabled=true;status.textContent='Сохранение…';try{
+ generateReport();
+ const payload={report_type:'main',game_name:fullname.value,static_id:staticId.value,week_start:date.value,remarks:remarks.value,report_data:{rows:qsa('#tbl tbody tr').map(r=>({total:Number(r.querySelector('.t').value),rejected:Number(r.querySelector('.r').value),bodi:Number(r.querySelector('.bodi-input').value)})),extra:Number(extra.value),join_date:joinDate.value}};
+ if(!payload.week_start)throw Error('Выберите неделю');
+ const r=await fetch('/api/weekly-reports',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const d=await r.json();if(!r.ok)throw Error(d.error||'Ошибка сохранения');status.textContent='✅ Сохранено · '+d.total_points+' баллов';
+ }catch(e){status.textContent='❌ '+e.message}finally{button.disabled=false}};
+})();
+
+</script>
 
 </body>
 </html>
