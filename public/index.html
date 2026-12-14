@@ -893,6 +893,9 @@ function network(){
 
 tick();
 setInterval(tick,1000);
+setInterval(async () => {
+ try { const r = await fetch('/api/me',{cache:'no-store'}); if(r.status===401) location.replace('/login'); } catch {}
+}, 15000);
 
 network();
 
@@ -901,6 +904,16 @@ addEventListener('offline',network);
 
 loadProfile();
 
+</script>
+<script>
+ document.querySelectorAll('form[action="/auth/logout"]').forEach(form => form.addEventListener('submit', async event => {
+   event.preventDefault();
+   try {
+     const response = await fetch('/auth/logout', {method:'POST', credentials:'same-origin'});
+     if (!response.ok && response.status !== 401) throw new Error('logout');
+     window.top.location.replace('/login');
+   } catch { alert('Не удалось выйти. Попробуйте снова.'); }
+ }));
 </script>
 </body>
 </html>
