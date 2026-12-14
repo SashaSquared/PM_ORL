@@ -414,35 +414,21 @@ async function api(path,options={}){
     return data;
 }
 
-function canEdit(user){
-
-    if(
-        !me ||
-        user.discord_id === me.discord_id ||
-        user.role === 'Curator'
-    ){
-        return false;
-    }
-
-    if(me.role === 'Curator'){
-        return true;
-    }
-
-    return me.role === 'Head' &&
-        ['Pending','INTS','Dep'].includes(user.role);
+function allowedRoles(user){
+ if (!me || user.is_blocked || user.discord_id === me.discord_id || user.role === 'Curator') return [];
+ if (me.role === 'Curator') return ['Head','Dep','INTS'];
+ if (me.role === 'Head' && ['Pending','Dep','INTS'].includes(user.role)) return ['Dep','INTS'];
+ if (me.role === 'Dep' && user.role === 'Pending') return ['INTS'];
+ return [];
 }
-
-function allowedRoles(){
-
-    if(me.role === 'Curator'){
-        return ['Pending','INTS','Dep','Head'];
-    }
-
-    if(me.role === 'Head'){
-        return ['Pending','INTS','Dep'];
-    }
-
-    return [];
+function canEdit(user){ return allowedRoles(user).length > 0; }
+function canBlock(user){ return !user.is_blocked && user.discord_id !== me.discord_id && ({Curator:['Head','Dep','INTS','Pending'],Head:['Dep','INTS'],Dep:['INTS']}[me.role] || []).includes(user.role); }
+async function accessChange(user,restore){
+ if(busy || !confirm((restore?'Восстановить доступ: ':'Отозвать доступ: ')+(user.game_name || user.username)+'?')) return;
+ busy=true;
+ try { await api('/api/users/'+(restore?'restore':'block'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({discord_id:user.discord_id})}); }
+ catch(e){ alert(e.message); }
+ finally { busy=false; await loadUsers(); }
 }
 
 function avatar(user){
@@ -503,10 +489,10 @@ function render(){
     $('total').textContent = users.length;
 
     $('active').textContent =
-        users.filter(u=>u.role !== 'Pending').length;
+        users.filter(u=>!u.is_blocked && u.role !== 'Pending').length;
 
     $('pending').textContent =
-        users.filter(u=>u.role === 'Pending').length;
+        users.filter(u=>!u.is_blocked && u.role === 'Pending').length;
 
     const search = $('search').value
         .trim()
@@ -587,7 +573,7 @@ function render(){
                 'Должность сотрудника'
             );
 
-            allowedRoles().forEach(role=>{
+            allowedRoles(user).forEach(role=>{
 
                 const option = element(
                     'option',
@@ -600,7 +586,7 @@ function render(){
                 select.append(option);
             });
 
-            select.value = user.role;
+            if (!allowedRoles(user).includes(user.role)) { const placeholder=element('option','','Выберите должность'); placeholder.value=''; placeholder.disabled=true; select.prepend(placeholder); select.value=''; } else select.value = user.role;
 
             const save = element(
                 'button',
@@ -634,7 +620,11 @@ function render(){
             );
         }
 
-        card.append(actions);
+        if (user.is_blocked) {
+ actions.append(element('span','role','Доступ отозван'));
+ if(me.role==='Curator'){ const btn=element('button','save','Восстановить'); btn.onclick=()=>accessChange(user,true); actions.append(btn); }
+ } else if(canBlock(user)){ const btn=element('button','save','Отозвать доступ'); btn.style.color='#efaaaa'; btn.onclick=()=>accessChange(user,false); actions.append(btn); }
+ card.append(actions);
 
         $('list').append(card);
     });
@@ -658,7 +648,7 @@ async function loadUsers(){
 
         me = profile.user;
 
-        if(!['Curator','Head'].includes(me.role)){
+        if(!['Curator','Head','Dep'].includes(me.role)){
 
             throw new Error('Доступ запрещён');
         }
@@ -691,7 +681,7 @@ async function changeRole(user,role){
     if(
         busy ||
         !canEdit(user) ||
-        !allowedRoles().includes(role)
+        !allowedRoles(user).includes(role)
     ){
         return;
     }
