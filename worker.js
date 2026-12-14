@@ -1,6 +1,9 @@
+function validWeek(s){if(typeof s!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;const d=new Date(s+'T00:00:00Z');return !isNaN(d)&&d.toISOString().slice(0,10)===s&&d.getUTCDay()===1;}
+function canEditReport(u,r){return ['Curator','Head'].includes(u.role)|| (r.checked_by===u.discord_id && (r.report_type==='main'||u.role==='Dep'));}
+function canDeleteReport(u,r){return ['Curator','Head'].includes(u.role)||(u.role==='Dep'&&r.report_type==='instructor');}
 
 /* =========================================
-   PM OS — SERVER API v1.3.1
+   PM OS — SERVER API v1.4.0
    Created by A & A Mercury
    ========================================= */
 
@@ -9,8 +12,9 @@ const roles = [
 ];
 
 const appPermissions = {
+    '/apps/weekly-reports.html': ['Curator','Head','Dep','INTS'],
     '/apps/calculator.html': [
-        'Curator', 'Head', 'INTS'
+        'Curator', 'Head', 'Dep', 'INTS'
     ],
     '/apps/settings.html': [
         'Curator', 'Head', 'Dep', 'INTS'
@@ -25,7 +29,7 @@ const appPermissions = {
 
 const headers = {
     'Cache-Control': 'no-store',
-    'Referrer-Policy': 'no-referrer',
+    'Referrer-Policy': 'same-origin',
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'SAMEORIGIN'
 };
@@ -182,6 +186,7 @@ async function current(req, env) {
             u.username,
             u.display_name,
             u.game_name,
+            u.static_id,
             u.avatar,
             u.role,
             u.created_at,
@@ -326,7 +331,7 @@ export default {
 
                 return json({
                     service: 'PM OS',
-                    version: '1.3.1',
+                    version: '1.4.0',
                     status: 'ok',
                     database: 'connected',
 
@@ -681,6 +686,7 @@ export default {
                     profile_completed: completed,
 
                     apps: {
+                        weeklyReports: completed && canAccess('/apps/weekly-reports.html', u.role),
 
                         calculator:
                             completed && canAccess(
@@ -787,6 +793,52 @@ export default {
                     error: 'Profile required',
                     redirect: '/profile'
                 }, 403);
+            }
+
+
+            if (path === '/api/weekly-reports') {
+                if (!canAccess('/apps/weekly-reports.html',u.role)) return json({error:'Нет доступа'},403);
+                if (method === 'GET') {
+                    const week = url.searchParams.get('week');
+                    if (!validWeek(week)) return json({error:'Некорректная неделя'},400);
+                    const rows = await env.DB.prepare('SELECT * FROM weekly_reports WHERE week_start=? ORDER BY total_points DESC').bind(week).all();
+                    return json({reports:rows.results.map(r=>({...r,can_edit:canEditReport(u,r),can_delete:canDeleteReport(u,r)}))});
+                }
+                if (method === 'POST') {
+                    const b = await req.json().catch(()=>null);
+                    if (!b) return json({error:'Некорректный запрос'},400);
+                    const old = b.id ? await env.DB.prepare('SELECT * FROM weekly_reports WHERE id=?').bind(b.id).first() : null;
+                    if (b.id && !old) return json({error:'Отчёт не найден'},404);
+                    if (b.action === 'delete') {
+                        if (!old || !canDeleteReport(u,old)) return json({error:'Нет полномочий'},403);
+                        await env.DB.prepare('DELETE FROM weekly_reports WHERE id=?').bind(old.id).run();
+                        return json({ok:true});
+                    }
+                    if (old && !canEditReport(u,old)) return json({error:'Нет полномочий'},403);
+                    const type = b.report_type;
+                    if (!['main','instructor'].includes(type) || (type==='instructor' && u.role==='INTS') || (old && old.report_type!==type)) return json({error:'Нет полномочий или неверный тип'},403);
+                    const name=normalizeGameName(b.game_name), sid=String(b.static_id??'').trim();
+                    if (!name || !/^\d{1,20}$/.test(sid) || !validWeek(b.week_start)) return json({error:'Проверьте имя, Static ID и неделю'},400);
+                    const d=b.report_data, rates=type==='main'?[2,3,1,3,4,3]:[5,5,15,10,2,3,3,4];
+                    if (!d || !Array.isArray(d.rows) || d.rows.length!==rates.length) return json({error:'Некорректные показатели'},400);
+                    const integer=n=>Number.isSafeInteger(n)&&n>=0&&n<=1000000;
+                    if (!d.rows.every(r=>r&&integer(r.total)&&integer(r.rejected)&&r.rejected<=r.total&&(type!=='main'||integer(r.bodi)))) return json({error:'Проверьте количества'},400);
+                    const extra=type==='main'?d.extra:0;
+                    if (!integer(extra)) return json({error:'Некорректные дополнительные баллы'},400);
+                    const pts=d.rows.map((r,i)=>(r.total-r.rejected)*rates[i]);
+                    const total=pts.reduce((a,b)=>a+b,extra), instr=type==='instructor'?pts.slice(0,4).reduce((a,b)=>a+b,0):0;
+                    if(type==='main' && !/^\d{4}-\d{2}-\d{2}$/.test(d.join_date||'')) return json({error:'Укажите дату вступления'},400);
+                    const norm=Number(total>=500&&(type==='instructor'?instr>=250:d.rows.reduce((a,r)=>a+r.bodi,0)<=5));
+                    const end=new Date(b.week_start+'T00:00:00Z');end.setUTCDate(end.getUTCDate()+6);
+                    const remarks=String(b.remarks??'').slice(0,10000), data=JSON.stringify(d);
+                    if(data.length>30000)return json({error:'Слишком большой отчёт'},400);
+                    const values=[name,sid,b.week_start,end.toISOString().slice(0,10),total,instr,norm,data,'',remarks];
+                    try {
+                        if(old) await env.DB.prepare('UPDATE weekly_reports SET game_name=?,static_id=?,week_start=?,week_end=?,total_points=?,instructor_points=?,norm_completed=?,report_data=?,report_text=?,remarks=?,updated_at=CURRENT_TIMESTAMP,updated_by=? WHERE id=?').bind(...values,u.discord_id,old.id).run();
+                        else await env.DB.prepare('INSERT INTO weekly_reports (game_name,static_id,week_start,week_end,total_points,instructor_points,norm_completed,report_data,report_text,remarks,report_type,checked_by,checked_by_name) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(...values,type,u.discord_id,u.game_name).run();
+                    } catch(e) {if(String(e).includes('UNIQUE'))return json({error:'Отчёт за эту неделю уже существует'},409);throw e;}
+                    return json({ok:true,total_points:total,norm_completed:norm});
+                }
             }
 
             /* =================================
