@@ -629,13 +629,13 @@ function render(){
             );
 
             save.disabled = true;
-            save.hidden = true;
+            save.hidden = false;
 
             select.onchange = ()=>{
 
                 save.disabled =
                     busy || !select.value || select.value === user.role;
-                save.hidden = !select.value || select.value === user.role;
+                save.hidden = false;
             };
 
             save.onclick = ()=>{
@@ -695,6 +695,7 @@ async function loadUsers(){
         render();
 
         message(error.message,'error');
+        alert(error.message);
 
     }finally{
 
@@ -760,6 +761,7 @@ async function changeRole(user,role){
     }catch(error){
 
         message(error.message,'error');
+        alert(error.message);
 
     }finally{
 
