@@ -1,6 +1,6 @@
 
 /* =========================================
-   PM OS — SERVER API v1.2.0
+   PM OS — SERVER API v1.3.0
    Created by A & A Mercury
    ========================================= */
 
@@ -325,7 +325,7 @@ export default {
 
                 return json({
                     service: 'PM OS',
-                    version: '1.2.0',
+                    version: '1.3.0',
                     status: 'ok',
                     database: 'connected',
 
