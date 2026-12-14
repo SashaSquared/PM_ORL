@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -268,6 +267,26 @@ footer{
     *{animation:none!important;transition:none!important}
 }
 
+
+/* Compact staff directory */
+body{color-scheme:dark;padding:clamp(16px,2.4vw,36px);background:radial-gradient(ellipse at top right,#203b55,transparent 65%),var(--bg)}
+.header{margin-bottom:22px} h1{font-size:30px;font-weight:650;letter-spacing:-.7px}
+.stats{gap:12px;margin-bottom:20px}.stat{padding:16px 20px;border-radius:14px}.stat strong{font-size:29px;margin-top:4px}
+.toolbar{margin-bottom:20px}.toolbar input{max-width:560px}.list{grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr));gap:16px;align-items:stretch}
+.employee{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:14px;padding:20px;border-radius:18px;border-top:2px solid var(--accent,var(--gold));background:linear-gradient(145deg,#ffffff04,transparent),var(--panel);box-shadow:0 8px 24px #00000012;transition:transform .2s,border-color .2s,box-shadow .2s}
+.employee:hover{transform:translateY(-3px);box-shadow:0 12px 28px #00000022}.identity{display:flex;align-items:center;gap:13px}.avatar{width:58px;height:58px;border:2px solid var(--accent,var(--gold))}.name{font-size:16px}.discord{margin-top:3px}.details{font-size:11px;margin:0;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.role{align-self:flex-start;color:var(--accent,var(--gold));border-color:currentColor;background:transparent;font-size:11px;padding:5px 10px;font-weight:600}.employee[data-role=Curator]{--accent:#d3b77d}.employee[data-role=Head]{--accent:#8db9ef}.employee[data-role=Dep]{--accent:#b7a3ef}.employee[data-role=INTS]{--accent:#80cdb5}.employee[data-role=Pending]{--accent:#e0ac68}.employee[data-blocked=true]{--accent:#ee9399}
+.actions{margin-top:auto;display:flex;align-items:stretch;gap:8px;width:100%;justify-content:flex-start}.actions select{flex:1;min-width:0;padding:10px;font-size:12px}.actions button{font-size:12px;padding:10px 12px}.actions .danger{width:100%;color:#f3a5ab;background:#d75b6810;border:1px solid #d75b6866}.actions .danger:hover{background:#d75b6826;border-color:#ef939d}.actions .restore{width:100%;color:#80cdb5;background:#80cdb510;border-color:#80cdb566}.save{border:0}.empty{grid-column:1/-1}.employee[data-blocked=true] .identity{opacity:.7}.light .employee[data-role=Head]{--accent:#315f9d}.light .employee[data-role=Dep]{--accent:#7052a8}.light .employee[data-role=INTS]{--accent:#246c57}.light .employee[data-role=Pending]{--accent:#95601e}.light .employee[data-role=Curator]{--accent:#806332}.light .employee[data-blocked=true]{--accent:#a73543}.light .actions .danger{color:#a73543}.light .actions .restore{color:#246c57}
+@media(max-width:650px){.stat{padding:12px}.stat span{font-size:11px}.stat strong{font-size:24px}.employee{padding:16px}.toolbar input{max-width:none}.actions{justify-content:flex-start}}
+
+/* Compact horizontal employee directory */
+.list{grid-template-columns:minmax(0,1fr);gap:9px}
+.employee{display:grid;grid-template-columns:minmax(200px,1.3fr) minmax(100px,.55fr) minmax(150px,.8fr) minmax(260px,1.4fr);align-items:center;gap:16px;padding:12px 18px;border:1px solid var(--line);border-left:3px solid var(--accent,var(--gold));border-radius:11px;box-shadow:none}
+.employee:hover{transform:none;box-shadow:none;border-left-color:var(--accent,var(--gold));background:var(--panel)}
+.identity{min-width:0;gap:12px}.avatar{width:42px;height:42px}.name{font-size:14px}.discord{font-size:11px}.role{align-self:center;justify-self:start;white-space:normal}.details{padding:0;border:0;margin:0;font-size:11px;line-height:1.5}.actions{margin:0;align-items:center;justify-content:flex-end;flex-wrap:wrap;width:auto;gap:7px}.actions select{flex:0 1 125px;min-width:95px}.actions button{white-space:nowrap;padding:9px 11px}.actions .danger,.actions .restore{width:auto}.actions .save{background:linear-gradient(135deg,#e0c58e,#b99a5c);color:#101b2a}.actions .danger{background:#d75b6810;color:#f3a5ab;border:1px solid #d75b6866}.actions .restore{background:#80cdb510;color:#80cdb5;border:1px solid #80cdb566}.light .actions .danger{color:#a73543}.light .actions .restore{color:#246c57}
+@media(max-width:1000px){.employee{grid-template-columns:minmax(170px,1fr) minmax(100px,.6fr) minmax(230px,1.2fr);gap:10px}.details{grid-column:1/3;grid-row:2}.actions{grid-column:3;grid-row:1/3}}
+@media(max-width:650px){.employee{grid-template-columns:minmax(0,1fr) auto;padding:12px;gap:9px}.details{grid-column:1/-1;grid-row:auto}.actions{grid-column:1/-1;grid-row:auto;justify-content:flex-start}.role{justify-self:end}.actions select{flex:1 1 100px}}
+
 </style>
 </head>
 
@@ -531,7 +550,10 @@ function render(){
 
         const card = element('div','employee');
 
-        card.append(avatar(user));
+        card.dataset.role = user.role;
+        card.dataset.blocked = String(Boolean(user.is_blocked));
+        const identity = element('div','identity');
+        identity.append(avatar(user));
 
         const info = element('div','info');
 
@@ -551,7 +573,10 @@ function render(){
             )
         );
 
-        info.append(
+        identity.append(info);
+        card.append(identity);
+        card.append(element('span','role',user.is_blocked ? 'Доступ отозван · '+(labels[user.role] || user.role) : (labels[user.role] || user.role)));
+        card.append(
             element(
                 'div',
                 'details',
@@ -560,7 +585,7 @@ function render(){
             )
         );
 
-        card.append(info);
+
 
         const actions = element('div','actions');
 
@@ -595,11 +620,13 @@ function render(){
             );
 
             save.disabled = true;
+            save.hidden = true;
 
             select.onchange = ()=>{
 
                 save.disabled =
-                    busy || select.value === user.role;
+                    busy || !select.value || select.value === user.role;
+                save.hidden = !select.value || select.value === user.role;
             };
 
             save.onclick = ()=>{
@@ -609,22 +636,13 @@ function render(){
 
             actions.append(select,save);
 
-        }else{
-
-            actions.append(
-                element(
-                    'span',
-                    'role',
-                    labels[user.role] || user.role
-                )
-            );
         }
 
         if (user.is_blocked) {
- actions.append(element('span','role','Доступ отозван'));
- if(me.role==='Curator'){ const btn=element('button','save','Восстановить'); btn.onclick=()=>accessChange(user,true); actions.append(btn); }
- } else if(canBlock(user)){ const btn=element('button','save','Отозвать доступ'); btn.style.color='#efaaaa'; btn.onclick=()=>accessChange(user,false); actions.append(btn); }
- card.append(actions);
+
+ if(me.role==='Curator'){ const btn=element('button','restore','Восстановить доступ'); btn.onclick=()=>accessChange(user,true); actions.append(btn); }
+ } else if(canBlock(user)){ const btn=element('button','danger','Отозвать доступ'); btn.onclick=()=>accessChange(user,false); actions.append(btn); }
+ if(actions.childElementCount) card.append(actions);
 
         $('list').append(card);
     });
