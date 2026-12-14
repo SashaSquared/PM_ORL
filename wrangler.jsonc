@@ -1,0 +1,18 @@
+{
+  "name": "pm-os-api",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-14",
+  "keep_vars": true,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "pm-os-db",
+      "database_id": "07382397-f11a-4555-a1ee-221d21d028cb"
+    }
+  ]
+}
