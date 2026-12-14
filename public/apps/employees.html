@@ -437,13 +437,13 @@ async function api(path,options={}){
 function allowedRoles(user){
  if (!me || user.is_blocked || user.discord_id === me.discord_id || user.role === 'Curator') return [];
  if (me.role === 'Curator') return ['Head','Dep','INTS'];
- if (me.role === 'Head' && ['Pending','Dep','INTS'].includes(user.role)) return ['Dep','INTS'];
- if (me.role === 'Dep' && user.role === 'Pending') return ['INTS'];
+ if (me.role === 'Head' && ['Pending','Head','Dep','INTS'].includes(user.role)) return ['Head','Dep','INTS'];
+ if (me.role === 'Dep' && ['Pending','Dep','INTS'].includes(user.role)) return ['Dep','INTS'];
  return [];
 }
 function canEdit(user){ return allowedRoles(user).length > 0; }
-function canBlock(user){ return !user.is_blocked && user.discord_id !== me.discord_id && ({Curator:['Head','Dep','INTS','Pending'],Head:['Dep','INTS'],Dep:['INTS']}[me.role] || []).includes(user.role); }
-function canManageBlocked(user){return !!user.is_blocked && user.discord_id!==me.discord_id && ({Curator:['Head','Dep','INTS','Pending'],Head:['Dep','INTS'],Dep:['INTS']}[me.role]||[]).includes(user.role);}
+function canBlock(user){ return !user.is_blocked && user.discord_id !== me.discord_id && ({Curator:['Head','Dep','INTS','Pending'],Head:['Head','Dep','INTS','Pending'],Dep:['Dep','INTS','Pending']}[me.role] || []).includes(user.role); }
+function canManageBlocked(user){return !!user.is_blocked && user.discord_id!==me.discord_id && ({Curator:['Head','Dep','INTS','Pending'],Head:['Head','Dep','INTS','Pending'],Dep:['Dep','INTS','Pending']}[me.role]||[]).includes(user.role);}
 async function deleteAccount(user){
  if(busy || !canManageBlocked(user) || !confirm('Удалить аккаунт '+(user.game_name||user.username)+' навсегда? Профиль и сессии будут удалены. История отчётов сохранится.')) return;
  busy=true;
