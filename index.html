@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -384,6 +385,10 @@ iframe{
     padding:0;
 }
 
+.shell:not(:has(.window:not([hidden]))) .dock{
+    display:none;
+}
+
 .dock button{
     width:32px;
     height:32px;
@@ -484,14 +489,15 @@ footer{
     *{animation:none!important;transition:none!important}
 }
 </style>
-</head>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap">
+<style>html body,html body *:not(svg):not(svg *){font-family:Onest,system-ui,sans-serif!important}button,input,select,textarea{font-family:Onest,system-ui,sans-serif!important}button:focus-visible{outline:2px solid var(--gold,#d3b77d);outline-offset:3px}button{transition:background .18s,border-color .18s,transform .18s} @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}</style><style>.tile{background:linear-gradient(145deg,#315b7a,#18364f);box-shadow:0 6px 18px #0002;border-radius:22px}.tile.gold{background:linear-gradient(145deg,#786644,#443a2b)}.tile.green{background:linear-gradient(145deg,#34645d,#203f3c)}.tile.purple{background:linear-gradient(145deg,#595a82,#343752)}.tile.gray{background:linear-gradient(145deg,#52697b,#304253)}.tile svg{width:36px;height:36px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}.period-range{font-size:clamp(17px,2vw,26px);font-weight:700;margin-bottom:8px}.period-state{color:var(--gold);font-size:13px;font-weight:600;margin-top:12px}.clock-widget p{font-size:12px}.app strong{font-weight:600;line-height:1.45}</style></head>
 
 <body>
 
 <div class="shell">
 
 <header>
-    <span id="statusTime">--:--</span>
+    <span>PARAMEDICS</span>
     <span>EMS / PM OS</span>
     <span id="network">● Онлайн</span>
 </header>
@@ -518,7 +524,7 @@ footer{
             <small id="discordName"></small>
         </div>
 
-        <div class="profile-actions">
+        <div class="profile-actions"><div id="testRoles" hidden style="padding:8px; border:1px solid #bca577; border-radius:8px; color:inherit; font-size:12px;">🧪 Тест роли <select aria-label="Тестовая роль" onchange="switchTestRole(this.value)" style="background:#15243c;color:#f1dfb5;border:1px solid #bca577;padding:6px;border-radius:6px;"><option>Curator</option><option>Head</option><option>Dep</option><option>INTS</option><option>Pending</option></select></div>
 
             <form action="/auth/logout" method="POST">
                 <button class="action logout" type="submit">
@@ -534,10 +540,7 @@ footer{
 
         <div class="brand widget">
 
-            <svg class="crest" viewBox="0 0 64 64">
-                <path d="M32 4 56 13v19c0 14-14 23-24 28C22 55 8 46 8 32V13Z"/>
-                <path d="M27 17h10v10h10v10H37v10H27V37H17V27h10Z"/>
-            </svg>
+            <svg class="crest" viewBox="0 0 64 64"><path d="M25 4h14v16l14-8 7 12-14 8 14 8-7 12-14-8v16H25V44l-14 8-7-12 14-8-14-8 7-12 14 8Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M32 13v39M36 17c-15-5-17 8-4 12s13 10 0 14c-6 2-6 5-1 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="36" cy="17" r="2.3" fill="currentColor" stroke="none"/></svg>
 
             <div>
                 <div class="eyebrow">
@@ -552,7 +555,7 @@ footer{
         </div>
 
         <div class="widget clock-widget">
-            <div class="clock" id="clock">--:--</div>
+            <div class="widget-label">Отчётный период</div><div class="period-range" id="periodRange"></div><p id="periodDeadline"></p><div class="period-state" id="periodState"></div>
         </div>
 
         <div class="widget">
@@ -600,6 +603,8 @@ footer{
 const $ = id => document.getElementById(id);
 
 const icons = {
+    instructor:'<rect x="5" y="4" width="14" height="18" rx="2"/><rect x="9" y="2" width="6" height="4" rx="1"/><path d="m8 13 3 3 5-6"/>',
+    reports:'<path d="M4 3v18h17M8 16v-4m5 4V8m5 8V5"/>' ,
 
     settings:
         '<circle cx="12" cy="12" r="3"/><path d="M10 2h4l1 3 3 1 3 3-2 3 2 3-3 3-3 1-1 3h-4l-1-3-3-1-3-3 2-3-2-3 3-3 3-1Z"/>',
@@ -648,11 +653,18 @@ const applications = [
     {
         key:'instructorCalculator',
         name:'Калькулятор инструкторского состава',
-        icon:'calculator',
+        icon:'instructor',
         color:'gold',
         path:'/apps/instructor-calculator.html'
     },
 
+    {
+        key:'weeklyReports',
+        name:'Еженедельные отчёты',
+        icon:'reports',
+        color:'green',
+        path:'/apps/weekly-reports.html'
+    },
     {
         key:'employees',
         name:'Сотрудники',
@@ -661,6 +673,7 @@ const applications = [
         path:'/apps/employees.html'
     },
 
+    {key:'regulation',name:'Регламент отдела PM',icon:'book',color:'gold',path:'/apps/regulation.html'},
     {
         key:'settings',
         name:'Настройки',
@@ -695,7 +708,7 @@ function renderApps(permissions){
         button.style.animationDelay = `${i*70}ms`;
 
         button.innerHTML = `
-            <span class="tile ${app.color}">
+            <span class="tile ${app.color}" data-notify-app="${app.key}">
                 ${svg(app.icon)}
             </span>
             <strong>${app.name}</strong>
@@ -748,6 +761,7 @@ async function loadProfile(){
 
         const data = await response.json();
         const user = data.user;
+        showTestRoles(data);
 
         if(!data.profile_completed){
             location.replace('/profile');
@@ -865,8 +879,13 @@ function tick(){
         minute:'2-digit'
     });
 
-    $('clock').textContent = time;
-    $('statusTime').textContent = time;
+    const d = new Date(now.toLocaleDateString('sv-SE',{timeZone:'Europe/Moscow'})+'T00:00:00Z');
+    const weekday=(d.getUTCDay()+6)%7;
+    const start=new Date(d);start.setUTCDate(d.getUTCDate()-weekday);
+    const at=n=>{const x=new Date(start);x.setUTCDate(x.getUTCDate()+n);return x.toLocaleDateString('ru-RU',{day:'numeric',month:'long',timeZone:'UTC'})};
+    $('periodRange').textContent=at(0)+' — '+at(6);
+    $('periodDeadline').textContent=at(3)+' 00:00 — '+at(5)+' 23:59';
+    $('periodState').textContent=weekday<3?'Приём ещё не открыт':weekday<=5?'Приём отчётов открыт':'Приём завершён';
 
     $('date').textContent = now.toLocaleDateString('ru-RU',{
         timeZone:'Europe/Moscow',
@@ -914,5 +933,15 @@ loadProfile();
    } catch { alert('Не удалось выйти. Попробуйте снова.'); }
  }));
 </script>
-</body>
+<script>
+async function switchTestRole(role){
+  try { const r=await fetch('/api/test-role',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({role})}); if(!r.ok) throw Error(); location.replace('/'); } catch { alert('Не удалось переключить роль'); }
+}
+function showTestRoles(data){
+ const el=document.getElementById('testRoles'); if(!data.can_test_roles){el.hidden=true;return;} el.hidden=false; el.querySelector('select').value=data.user.role;
+}
+</script>
+<style>.pm-notify{position:fixed;right:16px;bottom:16px;z-index:9999;font:600 13px Onest,system-ui;color:#e5edf6}.pm-notify button{font:inherit;cursor:pointer;background:#243b52;color:#fff;border:1px solid #53677c;border-radius:10px;padding:8px 12px}.pm-notify-panel{width:min(360px,calc(100vw - 32px));max-height:65vh;overflow:auto;background:#15283d;color:#e5edf6;border:1px solid #53677c;border-radius:14px;padding:12px;box-shadow:0 12px 40px #0006}.pm-notify-panel[hidden]{display:none}.pm-notify-row{display:block;width:100%;text-align:left;margin:6px 0;white-space:normal}.pm-notify-row small{display:block;opacity:.8}.pm-badge{position:absolute;right:-8px;top:-8px;min-width:24px;padding:3px 6px;border-radius:99px;background:#ff3b30;color:white;font:700 12px Onest,system-ui;text-align:center;border:2px solid #15283d;z-index:2}.tile{position:relative}
+.pm-notify[hidden]{display:none!important}.pm-notify{display:flex;flex-direction:column;align-items:flex-end;gap:6px}.pm-notify-panel{position:absolute;right:0;top:calc(100% + 8px);z-index:10000;box-sizing:border-box}.pm-notify-row{font-weight:500}.pm-notify-toggle{white-space:nowrap}.pm-notify-anchor{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.pm-notify-anchor h1{flex:1}.pm-notify-anchor .pm-notify{position:relative;right:auto;bottom:auto;top:auto;margin:0;padding:0;width:auto;max-height:none;overflow:visible;background:none;border:0;box-shadow:none}.pm-notify-anchor .pm-notify-panel{max-width:calc(100vw - 32px)}
+.pm-notify-panel{top:auto;bottom:calc(100% + 8px)}</style><script>(()=>{const app=null;const host=document.createElement('div');host.className='pm-notify';const toggle=document.createElement('button');const panel=document.createElement('div');panel.className='pm-notify-panel';panel.hidden=true;toggle.className="pm-notify-toggle";host.append(toggle,panel);if(app){const h=document.querySelector("h1");if(h){const anchor=document.createElement("div");anchor.className="pm-notify-anchor";h.before(anchor);anchor.append(h,host);}else document.body.append(host);}else{document.body.append(host);const win=document.getElementById("window");const sync=()=>{host.hidden=!win.hidden;if(host.hidden)panel.hidden=true;};new MutationObserver(sync).observe(win,{attributes:true,attributeFilter:["hidden"]});sync();}let data=null;let audio=null,lastId=null;function unlock(){if(app)return;try{audio ||= new (window.AudioContext||window.webkitAudioContext)();audio.resume().catch(()=>{});}catch{}}if(!app){document.addEventListener('pointerdown',unlock);document.addEventListener('keydown',unlock);window.addEventListener('message',e=>{if(e.origin===location.origin&&e.source===document.querySelector('iframe')?.contentWindow&&e.data?.type==='pm-notify-unlock')unlock();});}else if(parent!==window){document.addEventListener('pointerdown',()=>parent.postMessage({type:'pm-notify-unlock'},location.origin));}function checkSound(d){const max=Math.max(0,...d.events.map(e=>Number(e.id)||0));if(lastId!==null&&d.events.some(e=>!e.read&&Number(e.id)>lastId)&&localStorage.getItem('pm-notify-sound')!=='off'&&audio?.state==='running'){try{const t=audio.currentTime;[660,880].forEach((hz,i)=>{const o=audio.createOscillator(),g=audio.createGain();o.type='sine';o.frequency.value=hz;o.connect(g);g.connect(audio.destination);const a=t+i*.12;g.gain.setValueAtTime(0,a);g.gain.linearRampToValueAtTime(.08,a+.02);g.gain.exponentialRampToValueAtTime(.001,a+.2);o.start(a);o.stop(a+.21);});}catch{}}lastId=Math.max(lastId||0,max);}const fmt=n=>n>99?'99+':String(n);async function mark(b){const r=await fetch('/api/notifications',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});if(r.ok)await refresh();}function render(){if(!data)return;const counts=data.counts,tasks=data.tasks;const total=app?(counts[app]||0):Object.values(counts).reduce((a,b)=>a+b,0);const n=app?Math.max(total,tasks[app]||0):total;toggle.textContent='🔔'+(n?' '+fmt(n):'');toggle.title='Уведомления';toggle.setAttribute('aria-label','Уведомления: '+n);if(!app)document.querySelectorAll('[data-notify-app]').forEach(tile=>{tile.querySelector('.pm-badge')?.remove();const k=tile.dataset.notifyApp,n=Math.max(counts[k]||0,tasks[k]||0);if(n){const badge=document.createElement('span');badge.className='pm-badge';badge.textContent=fmt(n);badge.title=`Непрочитано: ${counts[k]||0}; задач: ${tasks[k]||0}`;tile.append(badge);}});panel.replaceChildren();const head=document.createElement('strong');head.textContent='Уведомления';panel.append(head);if(!app){const all=document.createElement('button');all.textContent='Прочитать все';all.onclick=()=>mark({all:true});panel.append(all);}const events=data.events.filter(e=>!app||e.app===app);if(app&&tasks[app]){const p=document.createElement('p');p.textContent='Требуют действия: '+tasks[app];panel.append(p);}for(const e of events){const b=document.createElement('button');b.className='pm-notify-row';b.textContent=(e.read?'':'● ')+e.title;const d=document.createElement('small');d.textContent=e.detail+' · '+e.created_at;b.append(d);b.onclick=()=>mark({id:e.id});panel.append(b);}if(!events.length){const p=document.createElement('p');p.textContent='Нет уведомлений';panel.append(p);}}async function refresh(){try{const r=await fetch('/api/notifications',{cache:'no-store'});if(!r.ok)return;const next=await r.json();if(!app)checkSound(next);data=next;render();}catch{}}toggle.onclick=()=>{panel.hidden=!panel.hidden;toggle.setAttribute("aria-expanded",String(!panel.hidden));refresh();};document.addEventListener("pointerdown",e=>{if(!host.contains(e.target))panel.hidden=true;});document.addEventListener("keydown",e=>{if(e.key==="Escape")panel.hidden=true;});refresh();setInterval(refresh,15000);if(!app)new MutationObserver(()=>{if(data)render();}).observe(document.getElementById('apps'),{childList:true});})();</script></body>
 </html>
