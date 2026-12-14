@@ -1,0 +1,544 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>PM OS — Игровой профиль</title>
+
+<style>
+
+:root {
+    --gold: #d3b77d;
+    --muted: #9fb6cf;
+    --text: #eef4ff;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100dvh;
+    display: grid;
+    place-items: center;
+    font-family: "Segoe UI", Arial, sans-serif;
+    color: var(--text);
+    background:
+        radial-gradient(ellipse at 15% 20%, #203e60, transparent 45%),
+        radial-gradient(ellipse at 85% 80%, #172f4c, transparent 45%),
+        #07111f;
+}
+
+body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background-image:
+        linear-gradient(#ffffff04 1px, transparent 1px),
+        linear-gradient(90deg, #ffffff04 1px, transparent 1px);
+    background-size: 45px 45px;
+    pointer-events: none;
+}
+
+.container {
+    position: relative;
+    width: min(480px, 92%);
+    padding: 38px;
+    margin: 25px 0;
+    background: linear-gradient(145deg, #172b43, #0b182a);
+    border: 1px solid #bca16b70;
+    border-radius: 26px;
+    box-shadow: 0 30px 100px #00000055;
+    animation: appear .7s ease both;
+}
+
+.brand {
+    text-align: center;
+}
+
+.crest {
+    width: 75px;
+    height: 75px;
+    color: var(--gold);
+    animation: floating 5s ease-in-out infinite;
+}
+
+.eyebrow {
+    margin-top: 15px;
+    color: var(--gold);
+    font-size: 10px;
+    letter-spacing: 3px;
+}
+
+h1 {
+    font-family: Georgia, serif;
+    font-size: 36px;
+    letter-spacing: 5px;
+    color: #f3e5c6;
+    margin: 10px 0;
+}
+
+h2 {
+    font-size: 23px;
+    font-weight: 500;
+    text-align: center;
+    margin-bottom: 10px;
+}
+
+.description {
+    color: var(--muted);
+    text-align: center;
+    font-size: 14px;
+    line-height: 1.7;
+}
+
+.line {
+    height: 1px;
+    margin: 25px 0;
+    background: linear-gradient(
+        90deg, transparent, var(--gold), transparent
+    );
+}
+
+.account {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    padding: 16px;
+    margin: 25px 0;
+    background: #ffffff06;
+    border: 1px solid #ffffff12;
+    border-radius: 15px;
+}
+
+.avatar {
+    width: 55px;
+    height: 55px;
+    object-fit: cover;
+    border: 2px solid var(--gold);
+    border-radius: 50%;
+}
+
+.account-name {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.account-role {
+    color: var(--gold);
+    font-size: 12px;
+    margin-top: 5px;
+}
+
+label {
+    display: block;
+    font-size: 13px;
+    margin-bottom: 10px;
+}
+
+input {
+    width: 100%;
+    padding: 16px;
+    color: var(--text);
+    background: #071321;
+    border: 1px solid #ffffff25;
+    border-radius: 11px;
+    font: inherit;
+    outline: none;
+    transition: .2s;
+}
+
+input:focus {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 3px #d3b77d15;
+}
+
+input::placeholder {
+    color: #667e99;
+}
+
+.hint {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.6;
+    margin: 10px 0 24px;
+}
+
+button {
+    width: 100%;
+    padding: 15px;
+    border: 0;
+    border-radius: 11px;
+    background: linear-gradient(135deg, #e0c58e, #b99a5c);
+    color: #101b2a;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    transition: .25s;
+}
+
+button:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 25px #d3b77d25;
+}
+
+button:disabled {
+    opacity: .5;
+    cursor: wait;
+}
+
+.secondary {
+    margin-top: 12px;
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid #ffffff20;
+}
+
+.message {
+    font-size: 13px;
+    line-height: 1.6;
+    margin: 15px 0;
+    color: #ff9b9b;
+    text-align: center;
+}
+
+.footer {
+    text-align: center;
+    color: var(--gold);
+    font-size: 11px;
+    letter-spacing: 1px;
+    margin-top: 30px;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+@keyframes appear {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes floating {
+    0%, 100% {
+        transform: translateY(0);
+    }
+    50% {
+        transform: translateY(-6px);
+    }
+}
+
+@media (max-width: 500px) {
+    .container {
+        padding: 25px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    * {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+
+</style>
+</head>
+
+<body>
+
+<main class="container">
+
+    <div class="brand">
+
+        <svg class="crest" viewBox="0 0 64 64"
+             fill="none" stroke="currentColor"
+             stroke-width="1.8">
+
+            <path d="M32 4 56 13v19c0 14-14 23-24 28C22 55 8 46 8 32V13Z"/>
+
+            <path d="M27 17h10v10h10v10H37v10H27V37H17V27h10Z"/>
+
+        </svg>
+
+        <div class="eyebrow">
+            EMERGENCY MEDICAL SERVICES
+        </div>
+
+        <h1>PM OS</h1>
+
+    </div>
+
+    <div class="line"></div>
+
+    <h2 id="title">Создание профиля</h2>
+
+    <p class="description" id="description">
+        Для продолжения работы укажите имя
+        и фамилию вашего игрового персонажа.
+    </p>
+
+    <div class="account" id="account" hidden>
+
+        <img id="avatar" class="avatar"
+             alt="Аватар Discord" hidden>
+
+        <div>
+
+            <div class="account-name"
+                 id="discordName"></div>
+
+            <div class="account-role"
+                 id="role"></div>
+
+        </div>
+
+    </div>
+
+    <form id="profileForm" hidden>
+
+        <label for="gameName">
+            Имя и фамилия персонажа
+        </label>
+
+        <input
+            id="gameName"
+            type="text"
+            placeholder="Name Surname"
+            minlength="3"
+            maxlength="64"
+            autocomplete="off"
+            spellcheck="false"
+            required
+        >
+
+        <div class="hint">
+            Укажите ваше игровое имя латинскими
+            буквами, а не имя пользователя Discord.
+        </div>
+
+        <div class="message"
+             id="message"
+             role="status"></div>
+
+        <button id="saveButton" type="submit">
+            Сохранить и продолжить
+        </button>
+
+    </form>
+
+    <p class="description" id="loading">
+        Загрузка профиля...
+    </p>
+
+    <button class="secondary"
+            id="retry"
+            onclick="loadProfile()"
+            hidden>
+        Повторить попытку
+    </button>
+
+    <form action="/auth/logout" method="POST">
+
+        <button class="secondary" type="submit">
+            Выйти из аккаунта
+        </button>
+
+    </form>
+
+    <div class="footer">
+        Created by A &amp; A Mercury
+    </div>
+
+</main>
+
+<script>
+
+const $ = id => document.getElementById(id);
+
+const roleLabels = {
+    Curator: '👑 Curator',
+    Head: '🛡️ Head',
+    Dep: '⭐ Dep',
+    INTS: '🎓 INTS',
+    Pending: '⏳ Pending'
+};
+
+async function loadProfile() {
+
+    $('loading').hidden = false;
+    $('loading').textContent = 'Загрузка профиля...';
+    $('retry').hidden = true;
+    $('profileForm').hidden = true;
+    $('account').hidden = true;
+
+    try {
+
+        const response = await fetch('/api/me', {
+            credentials: 'same-origin',
+            cache: 'no-store'
+        });
+
+        if (response.status === 401) {
+            window.location.replace('/login');
+            return;
+        }
+
+        if (!response.ok) {
+            throw new Error();
+        }
+
+        const data = await response.json();
+        const user = data.user;
+
+        $('discordName').textContent =
+            '@' + user.username;
+
+        $('role').textContent =
+            roleLabels[user.role] || user.role;
+
+        $('avatar').hidden = true;
+
+        if (user.avatar) {
+
+            $('avatar').src =
+                'https://cdn.discordapp.com/avatars/'
+                + encodeURIComponent(user.discord_id)
+                + '/'
+                + encodeURIComponent(user.avatar)
+                + '.png?size=128';
+
+            $('avatar').hidden = false;
+        }
+
+        $('gameName').value = user.game_name || '';
+
+        if (data.profile_completed) {
+
+            $('title').textContent =
+                'Редактирование профиля';
+
+            $('description').textContent =
+                'Здесь вы можете изменить игровое имя.';
+
+            $('saveButton').textContent =
+                'Сохранить изменения';
+
+        } else {
+
+            $('title').textContent =
+                'Создание профиля';
+
+            $('description').textContent =
+                'Для продолжения работы укажите имя и фамилию вашего игрового персонажа.';
+
+            $('saveButton').textContent =
+                'Сохранить и продолжить';
+        }
+
+        $('account').hidden = false;
+        $('profileForm').hidden = false;
+        $('loading').hidden = true;
+
+    } catch (error) {
+
+        $('loading').textContent =
+            'Не удалось загрузить профиль.';
+
+        $('retry').hidden = false;
+    }
+}
+
+$('profileForm').addEventListener(
+    'submit',
+    async function(event) {
+
+        event.preventDefault();
+
+        const name = $('gameName').value
+            .trim()
+            .replace(/\s+/g, ' ');
+
+        const pattern =
+            /^[A-Za-z]+(?:[-'][A-Za-z]+)*(?: [A-Za-z]+(?:[-'][A-Za-z]+)*)+$/;
+
+        $('message').textContent = '';
+
+        if (
+            !pattern.test(name) ||
+            name.length < 3 ||
+            name.length > 64
+        ) {
+
+            $('message').textContent =
+                'Введите корректное имя и фамилию латинскими буквами.';
+
+            return;
+        }
+
+        const button = $('saveButton');
+        const oldText = button.textContent;
+
+        button.disabled = true;
+        button.textContent = 'Сохранение...';
+
+        try {
+
+            const response = await fetch('/api/profile', {
+
+                method: 'POST',
+
+                credentials: 'same-origin',
+
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+
+                body: JSON.stringify({
+                    game_name: name
+                })
+            });
+
+            if (response.status === 401) {
+                window.location.replace('/login');
+                return;
+            }
+
+            const result = await response.json();
+
+            if (!response.ok || !result.ok) {
+
+                throw new Error(
+                    result.error || 'Ошибка сохранения'
+                );
+            }
+
+            window.location.replace('/');
+
+        } catch (error) {
+
+            $('message').textContent =
+                error.message || 'Ошибка подключения';
+
+        } finally {
+
+            button.disabled = false;
+            button.textContent = oldText;
+        }
+    }
+);
+
+loadProfile();
+
+</script>
+
+</body>
+</html>
