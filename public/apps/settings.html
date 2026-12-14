@@ -1,0 +1,67 @@
+
+<section style="
+    margin:24px auto;
+    padding:24px;
+    max-width:900px;
+    border:1px solid #bca57766;
+    border-radius:18px;
+    background:#bca5770a;
+">
+
+    <h2 style="margin-top:0">
+        👤 Игровой профиль
+    </h2>
+
+    <p id="settingsGameName">
+        Загрузка игрового имени...
+    </p>
+
+    <a href="/profile"
+       target="_top"
+       style="
+           display:inline-block;
+           margin-top:16px;
+           padding:12px 20px;
+           border-radius:10px;
+           background:linear-gradient(135deg,#e0c58e,#b99a5c);
+           color:#101b2a;
+           text-decoration:none;
+           font-weight:600;
+       ">
+        ✏️ Изменить игровое имя
+    </a>
+
+</section>
+
+<script>
+
+(async function(){
+
+    const output =
+        document.getElementById('settingsGameName');
+
+    try{
+
+        const response = await fetch('/api/me',{
+            credentials:'same-origin',
+            cache:'no-store'
+        });
+
+        if(!response.ok){
+            throw new Error();
+        }
+
+        const data = await response.json();
+
+        output.textContent =
+            data.user.game_name || 'Имя не указано';
+
+    }catch(error){
+
+        output.textContent =
+            'Не удалось загрузить профиль.';
+    }
+
+})();
+
+</script>
