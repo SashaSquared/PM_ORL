@@ -1,0 +1,449 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PM OS — Авторизация</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "Segoe UI", Arial, sans-serif;
+    color: #eef4ff;
+    background:
+        radial-gradient(ellipse at 15% 20%, #203e60, transparent 45%),
+        radial-gradient(ellipse at 85% 80%, #172f4c, transparent 45%),
+        #07111f;
+    overflow-x: hidden;
+}
+
+body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background-image:
+        linear-gradient(#ffffff04 1px, transparent 1px),
+        linear-gradient(90deg, #ffffff04 1px, transparent 1px);
+    background-size: 45px 45px;
+    pointer-events: none;
+}
+
+.container {
+    position: relative;
+    width: min(460px, 92%);
+    padding: 48px 36px;
+    margin: 30px 0;
+    text-align: center;
+    background: linear-gradient(145deg, #172b43ed, #0b182aed);
+    border: 1px solid #bca16b70;
+    border-radius: 26px;
+    box-shadow: 0 30px 100px #00000055;
+    animation: appear .8s ease both;
+}
+
+.crest {
+    width: 100px;
+    height: 100px;
+    margin-bottom: 20px;
+    color: #d3b77d;
+    filter: drop-shadow(0 0 20px #d3b77d30);
+    animation: floating 5s ease-in-out infinite;
+}
+
+.eyebrow {
+    color: #bca16b;
+    font-size: 10px;
+    letter-spacing: 3px;
+    font-weight: 600;
+}
+
+h1 {
+    margin: 12px 0 4px;
+    font-family: Georgia, serif;
+    font-size: 54px;
+    letter-spacing: 6px;
+    color: #f3e5c6;
+}
+
+.subtitle {
+    color: #9fb6cf;
+    font-size: 13px;
+    letter-spacing: 3px;
+}
+
+.line {
+    width: 80%;
+    height: 1px;
+    margin: 28px auto;
+    background: linear-gradient(
+        90deg, transparent, #bca16b, transparent
+    );
+}
+
+h2 {
+    font-size: 21px;
+    font-weight: 500;
+}
+
+.description {
+    color: #a4b5c9;
+    font-size: 14px;
+    line-height: 1.8;
+    margin-bottom: 28px;
+}
+
+.button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    width: 100%;
+    padding: 16px;
+    border: none;
+    border-radius: 12px;
+    background: #5865f2;
+    color: white;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    transition: .25s ease;
+}
+
+.button:hover {
+    background: #6875ff;
+    transform: translateY(-3px);
+    box-shadow: 0 8px 30px #5865f240;
+}
+
+.button svg {
+    width: 25px;
+    height: 25px;
+    fill: currentColor;
+}
+
+.security {
+    margin-top: 24px;
+    font-size: 11px;
+    color: #849ab3;
+}
+
+.footer {
+    margin-top: 30px;
+    font-size: 11px;
+    letter-spacing: 1px;
+    color: #bca16b;
+}
+
+.status {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 25px;
+    padding: 7px 13px;
+    background: #ffffff06;
+    border: 1px solid #ffffff12;
+    border-radius: 20px;
+    color: #a4b5c9;
+    font-size: 11px;
+}
+
+.dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #66d9a1;
+    box-shadow: 0 0 10px #66d9a1;
+    animation: pulse 2s infinite;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+.avatar {
+    width: 76px;
+    height: 76px;
+    border: 2px solid #bca16b;
+    border-radius: 50%;
+    margin-bottom: 10px;
+}
+
+.pending {
+    color: #d3b77d;
+    font-size: 12px;
+    letter-spacing: 2px;
+}
+
+.secondary {
+    background: #ffffff08;
+    border: 1px solid #ffffff20;
+    margin-top: 12px;
+}
+
+.secondary:hover {
+    background: #ffffff15;
+    box-shadow: none;
+}
+
+@keyframes appear {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes floating {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-7px); }
+}
+
+@keyframes pulse {
+    50% { opacity: .4; }
+}
+
+@media (max-width: 500px) {
+    .container {
+        padding: 30px 24px;
+    }
+
+    h1 {
+        font-size: 44px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    * {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="status">
+        <span class="dot"></span>
+        EMS • PARAMEDICS SYSTEM
+    </div>
+
+    <div>
+        <svg class="crest" viewBox="0 0 64 64"
+             fill="none" stroke="currentColor"
+             stroke-width="1.8">
+
+            <path d="M32 4 56 13v19c0 14-14 23-24 28C22 55 8 46 8 32V13Z"/>
+
+            <path d="M27 17h10v10h10v10H37v10H27V37H17V27h10Z"/>
+
+        </svg>
+    </div>
+
+    <div class="eyebrow">
+        EMERGENCY MEDICAL SERVICES
+    </div>
+
+    <h1>PM OS</h1>
+
+    <div class="subtitle">
+        PARAMEDICS DEPARTMENT
+    </div>
+
+    <div class="line"></div>
+
+    <!-- Проверка сессии -->
+
+    <div id="loading">
+        <p class="description">
+            Проверка авторизации...
+        </p>
+    </div>
+
+    <!-- Экран входа -->
+
+    <div id="login" hidden>
+
+        <h2>Добро пожаловать</h2>
+
+        <p class="description">
+            Войдите в систему через Discord,
+            чтобы получить доступ к рабочему
+            планшету отдела PM.
+        </p>
+
+        <a class="button" href="/auth/login">
+
+            <svg viewBox="0 0 24 24">
+                <path d="M19.7 5.2a18 18 0 0 0-4.4-1.4l-.5 1a16 16 0 0 0-5.6 0l-.5-1a18 18 0 0 0-4.4 1.4C1.5 9.4.7 13.5 1.1 17.5a18 18 0 0 0 5.4 2.7l1.2-2a11 11 0 0 1-1.8-.9l.4-.3a13.5 13.5 0 0 0 11.4 0l.4.3a11 11 0 0 1-1.8.9l1.2 2a18 18 0 0 0 5.4-2.7c.5-4.7-.8-8.8-3.2-12.3ZM8.5 15.2c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm7 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z"/>
+            </svg>
+
+            Войти через Discord
+
+        </a>
+
+        <div class="security">
+            🔒 Защищённая авторизация
+        </div>
+
+    </div>
+
+    <!-- Ожидание назначения роли -->
+
+    <div id="waiting" hidden>
+
+        <img id="avatar" class="avatar"
+             alt="Аватар пользователя" hidden>
+
+        <h2 id="username"></h2>
+
+        <div class="pending">
+            ● PENDING
+        </div>
+
+        <p class="description">
+            Вы успешно авторизовались.<br><br>
+            Для получения доступа к приложениям
+            необходимо дождаться назначения
+            должности руководством отдела PM.
+        </p>
+
+        <button class="button"
+                onclick="checkSession()">
+            Проверить статус
+        </button>
+
+        <form action="/auth/logout" method="POST">
+            <button class="button secondary"
+                    type="submit">
+                Выйти из аккаунта
+            </button>
+        </form>
+
+    </div>
+
+    <!-- Ошибка подключения -->
+
+    <div id="error" hidden>
+
+        <h2>Ошибка подключения</h2>
+
+        <p class="description">
+            Не удалось проверить авторизацию.
+            Попробуйте ещё раз.
+        </p>
+
+        <button class="button"
+                onclick="checkSession()">
+            Повторить
+        </button>
+
+    </div>
+
+    <div class="footer">
+        Created by A &amp; A Mercury
+    </div>
+
+</div>
+
+<script>
+
+function showScreen(name) {
+    ['loading', 'login', 'waiting', 'error']
+        .forEach(id => {
+            document.getElementById(id).hidden =
+                id !== name;
+        });
+}
+
+async function checkSession() {
+
+    showScreen('loading');
+
+    try {
+
+        const response = await fetch('/api/me', {
+            credentials: 'same-origin',
+            cache: 'no-store'
+        });
+
+        if (response.status === 401) {
+            showScreen('login');
+            return;
+        }
+
+        if (!response.ok) {
+            throw new Error('Server error');
+        }
+
+        const data = await response.json();
+        const user = data.user;
+
+        if (user.role === 'Pending') {
+
+            document.getElementById('username')
+                .textContent = user.display_name
+                || user.username;
+
+            const avatar =
+                document.getElementById('avatar');
+
+            if (user.avatar) {
+
+                avatar.src =
+                    'https://cdn.discordapp.com/avatars/'
+                    + encodeURIComponent(user.discord_id)
+                    + '/'
+                    + encodeURIComponent(user.avatar)
+                    + '.png?size=128';
+
+                avatar.hidden = false;
+
+            } else {
+                avatar.hidden = true;
+            }
+
+            showScreen('waiting');
+
+        } else if (
+            ['Curator', 'Head', 'Dep', 'INTS']
+                .includes(user.role)
+        ) {
+
+            window.location.replace('/');
+
+        } else {
+
+            showScreen('error');
+
+        }
+
+    } catch (error) {
+
+        showScreen('error');
+
+    }
+}
+
+checkSession();
+
+</script>
+
+</body>
+</html>
