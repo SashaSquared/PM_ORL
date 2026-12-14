@@ -3,7 +3,7 @@ function canEditReport(u,r){return ['Curator','Head'].includes(u.role)|| (r.chec
 function canDeleteReport(u,r){return ['Curator','Head'].includes(u.role)||(u.role==='Dep'&&r.report_type==='instructor');}
 
 /* =========================================
-   PM OS — SERVER API v1.4.1
+   PM OS — SERVER API v1.4.2
    Created by A & A Mercury
    ========================================= */
 
@@ -333,7 +333,7 @@ export default {
 
                 return json({
                     service: 'PM OS',
-                    version: '1.4.1',
+                    version: '1.4.2',
                     status: 'ok',
                     database: 'connected',
 
@@ -758,12 +758,19 @@ export default {
                     }, 400);
                 }
 
+                const staticId = b.static_id === undefined ? u.static_id : String(b.static_id).trim();
+                if (staticId && !/^\d{1,20}$/.test(staticId)) return json({error:'Static ID должен содержать от 1 до 20 цифр'},400);
+                if (staticId) {
+                    const duplicate = await env.DB.prepare('SELECT discord_id FROM users WHERE static_id=? AND discord_id<>?').bind(staticId,u.discord_id).first();
+                    if (duplicate) return json({error:'Этот Static ID уже привязан к другому аккаунту'},409);
+                }
                 await env.DB.prepare(`
                     UPDATE users
-                    SET game_name = ?
+                    SET game_name = ?, static_id = ?
                     WHERE discord_id = ?
                 `).bind(
                     gameName,
+                    staticId || null,
                     u.discord_id
                 ).run();
 
@@ -814,7 +821,8 @@ export default {
                     const week = url.searchParams.get('week');
                     if (!validWeek(week)) return json({error:'Некорректная неделя'},400);
                     const rows = await env.DB.prepare('SELECT * FROM weekly_reports WHERE week_start=? ORDER BY total_points DESC').bind(week).all();
-                    return json({reports:rows.results.map(r=>({...r,can_edit:canEditReport(u,r),can_delete:canDeleteReport(u,r)}))});
+                    const roster = await env.DB.prepare("SELECT game_name,static_id FROM users WHERE role='INTS' AND is_blocked=0 ORDER BY game_name").all();
+                    return json({reports:rows.results.map(r=>({...r,can_edit:canEditReport(u,r),can_delete:canDeleteReport(u,r)})),instructors:roster.results});
                 }
                 if (method === 'POST') {
                     const b = await req.json().catch(()=>null);
@@ -844,7 +852,9 @@ export default {
                     const end=new Date(b.week_start+'T00:00:00Z');end.setUTCDate(end.getUTCDate()+6);
                     const remarks=String(b.remarks??'').slice(0,10000), data=JSON.stringify(d);
                     if(data.length>30000)return json({error:'Слишком большой отчёт'},400);
-                    const values=[name,sid,b.week_start,end.toISOString().slice(0,10),total,instr,norm,data,'',remarks];
+                    const labels=type==='main'?['ПМП день','ПМП ночь','Отмена вызова','Вакцинация ELS','Вакцинация SH/PB','Медсправки']:['Проверка повышений','Проверка недельников','Крафт','Проверка больниц','Дневная реанимация','Ночная реанимация','Вакцинация','Медсправки'];
+                    const reportText=[name+' · Static ID: '+sid,...labels.map((l,i)=>l+': '+(d.rows[i].total-d.rows[i].rejected)),...(type==='main'?['Дата вступления: '+d.join_date,'Доп. баллы: '+extra]:['Инструкторские баллы: '+instr,'Выслуга: '+String(d.seniority||'')]),'Общий балл: '+total,norm?'Норма выполнена':'Норма не выполнена',remarks].join('\n');
+                    const values=[name,sid,b.week_start,end.toISOString().slice(0,10),total,instr,norm,data,reportText,remarks];
                     try {
                         if(old) await env.DB.prepare('UPDATE weekly_reports SET game_name=?,static_id=?,week_start=?,week_end=?,total_points=?,instructor_points=?,norm_completed=?,report_data=?,report_text=?,remarks=?,updated_at=CURRENT_TIMESTAMP,updated_by=? WHERE id=?').bind(...values,u.discord_id,old.id).run();
                         else await env.DB.prepare('INSERT INTO weekly_reports (game_name,static_id,week_start,week_end,total_points,instructor_points,norm_completed,report_data,report_text,remarks,report_type,checked_by,checked_by_name) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(...values,type,u.discord_id,u.game_name).run();
