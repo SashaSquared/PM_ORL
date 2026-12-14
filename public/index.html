@@ -691,6 +691,22 @@ const frame = $('frame');
 const placeholder = $('placeholder');
 
 let loaded = false;
+let permittedApps = {};
+function showApp(app){
+    if(!app || !permittedApps[app.key]) return;
+    desktop.hidden=true; win.hidden=false;
+    $('appTitle').textContent=app.name;
+    placeholder.hidden=!!app.path; frame.hidden=!app.path;
+    if(app.path) frame.contentWindow.location.replace(app.path); else frame.removeAttribute('src');
+    $('home').focus({preventScroll:true});
+}
+function syncNavigation(){
+    const key=new URLSearchParams(location.hash.slice(1)).get('app');
+    const app=applications.find(a=>a.key===key && permittedApps[a.key]);
+    if(app)showApp(app);else {win.hidden=true;frame.removeAttribute('src');if(loaded)desktop.hidden=false;}
+}
+window.addEventListener('popstate',syncNavigation);
+
 
 function renderApps(permissions){
 
@@ -717,23 +733,8 @@ function renderApps(permissions){
         `;
 
         button.onclick = ()=>{
-
-            desktop.hidden = true;
-            win.hidden = false;
-        
-
-            $('appTitle').textContent = app.name;
-
-            placeholder.hidden = !!app.path;
-            frame.hidden = !app.path;
-
-            if(app.path){
-                frame.src = app.path;
-            }else{
-                frame.removeAttribute('src');
-            }
-
-            $('home').focus({preventScroll:true});
+            history.pushState({pmApp:app.key},'', '#app='+encodeURIComponent(app.key));
+            showApp(app);
         };
 
         $('apps').append(button);
@@ -803,11 +804,13 @@ async function loadProfile(){
             $('avatarFallback').hidden = true;
         }
 
+        permittedApps=data.apps;
         renderApps(data.apps);
 
         $('loading').hidden = true;
         desktop.hidden = false;
         loaded = true;
+        syncNavigation();
 
     }catch(error){
 
@@ -820,15 +823,8 @@ async function loadProfile(){
 }
 
 function home(){
-
-    win.hidden = true;
-
-    frame.removeAttribute('src');
-
-    if(loaded){
-        desktop.hidden = false;
-    }
-
+    if(location.hash.startsWith('#app=')) history.pushState({},'',location.pathname+location.search);
+    syncNavigation();
     loadProfile();
 }
 
