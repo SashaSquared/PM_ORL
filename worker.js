@@ -335,7 +335,7 @@ export default {
 
                 return json({
                     service: 'PM OS',
-                    version: '1.9.5',
+                    version: '1.10.0',
                     status: 'ok',
                     database: 'connected',
 
@@ -885,6 +885,20 @@ export default {
                 return json({error:'Method not allowed'},405);
             }
 
+            if (path === '/api/app-layout') {
+                if (!['Curator','Head','Dep','INTS'].includes(u.role)) return json({error:'Нет доступа'},403);
+                const db=env.DB;
+                if(method==='GET'){
+                    const row=await db.prepare('SELECT app_order FROM app_layout_preferences WHERE discord_id=? AND role=?').bind(u.discord_id,u.role).first();
+                    return json({order:row?JSON.parse(row.app_order):[]});
+                }
+                if(method!=='POST')return json({error:'Method not allowed'},405);
+                const b=await req.json().catch(()=>null);
+                const allowed=['calculator','instructorCalculator','weeklyReports','employees','regulation','announcements','settings'];
+                if(!b||!Array.isArray(b.order)||b.order.length>allowed.length||new Set(b.order).size!==b.order.length||b.order.some(x=>!allowed.includes(x)))return json({error:'Некорректный порядок'},400);
+                await db.prepare('INSERT INTO app_layout_preferences(discord_id,role,app_order) VALUES(?,?,?) ON CONFLICT(discord_id,role) DO UPDATE SET app_order=excluded.app_order').bind(u.discord_id,u.role,JSON.stringify(b.order)).run();
+                return json({ok:true});
+            }
             if (path === '/api/desktop') {
                 const allowed = ({Curator:['week','news','notes','leaders','bonus','health'],Head:['week','news','notes','leaders','bonus'],Dep:['week','news','notes','pending'],INTS:['week','norm','checks','trend','bosses','favorites','notes']})[u.role];
                 const required = u.role==='INTS'?['week']:['week','news'];
@@ -912,7 +926,7 @@ export default {
                 const data={allowed,required,widgets:[...required.filter(x=>!saved.includes(x)),...saved],size:pref?.widget_size||'compact',notes:notes?.content||'',news,week,user:{game_name:u.game_name,static_id:u.static_id,role:u.role}};
                 if(allowed.includes('leaders')){data.leaders=(await db.prepare('SELECT game_name,total_points FROM weekly_reports WHERE week_start=? AND norm_completed=1 ORDER BY total_points DESC LIMIT 5').bind(week).all()).results;data.bonus=await db.prepare('SELECT COUNT(*) AS n,COALESCE(SUM(total_points),0) AS points FROM weekly_reports WHERE week_start=? AND norm_completed=1').bind(week).first();}
                 if(allowed.includes('pending'))data.pending=(await db.prepare("SELECT COUNT(*) AS n FROM users WHERE role='Pending' AND is_blocked=0").first()).n;
-                if(allowed.includes('health'))data.health={version:'1.9.5',api:true,db:true};
+                if(allowed.includes('health'))data.health={version:'1.10.0',api:true,db:true};
                 if(u.role==='INTS'){
                     data.norm=u.static_id?await db.prepare("SELECT total_points,instructor_points,norm_completed FROM weekly_reports WHERE static_id=? AND week_start=? AND report_type='instructor'").bind(u.static_id,week).first():null;
                     data.trend=u.static_id?(await db.prepare("SELECT week_start,total_points FROM weekly_reports WHERE static_id=? AND report_type='instructor' AND week_start<=? ORDER BY week_start DESC LIMIT 6").bind(u.static_id,week).all()).results:[];
