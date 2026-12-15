@@ -740,7 +740,30 @@ button{border-radius:12px}.remark-btn{background:var(--os-input);color:var(--os-
 @media(max-width:800px){body{display:flex;padding:10px}.card{padding:14px}.pm-masthead{padding:12px}.actions-panel table{min-width:520px}}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap">
-<style>html body,html body *:not(svg):not(svg *){font-family:Onest,system-ui,sans-serif!important}button,input,select,textarea{font-family:Onest,system-ui,sans-serif!important}button:focus-visible{outline:2px solid var(--gold,#d3b77d);outline-offset:3px}button{transition:background .18s,border-color .18s,transform .18s} @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}</style><style></style></head>
+<style>html body,html body *:not(svg):not(svg *){font-family:Onest,system-ui,sans-serif!important}button,input,select,textarea{font-family:Onest,system-ui,sans-serif!important}button:focus-visible{outline:2px solid var(--gold,#d3b77d);outline-offset:3px}button{transition:background .18s,border-color .18s,transform .18s} @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}</style><style></style><style>
+/* Align the three independent columns on the same baseline. */
+.employee-column {grid-column:1;grid-row:3;display:flex;flex-direction:column;gap:14px;min-width:0;align-self:stretch;}
+.employee-column > .employee-panel {flex:0 0 auto;width:100%;}
+.employee-column > .output-panel {flex:1 1 0;min-height:180px;display:flex;flex-direction:column;overflow:hidden;}
+.employee-column .output-heading {flex:0 0 auto;}
+.employee-column .output-heading h2 {font-size:clamp(16px,1.2vw,20px);}
+.employee-column .output-panel textarea#out {flex:1 1 0;min-height:0;height:0;resize:none;overflow:auto;box-sizing:border-box;}
+.work-column {gap:14px;align-self:stretch;}
+.work-column > .remarks-panel {flex:1 0 auto;}
+.result-panel {align-self:stretch;}
+@media (min-width:801px) and (max-width:1250px) {
+.employee-column {grid-column:1;grid-row:3;}
+.work-column {grid-column:1;grid-row:4;}
+.result-panel {grid-column:2;grid-row:3/5;}
+.employee-column > .output-panel {flex:auto;min-height:220px;}
+.employee-column .output-panel textarea#out {height:160px;min-height:160px;}
+}
+@media (max-width:800px) {
+.employee-column {width:100%;gap:12px;}
+.employee-column > .output-panel {flex:auto;min-height:220px;}
+.employee-column .output-panel textarea#out {height:160px;min-height:160px;}
+}
+</style></head>
 <body>
 
 <header class="pm-masthead"><svg class="pm-emblem" viewBox="0 0 64 64" style="color:#c5ac74" aria-hidden="true"><path d="M25 4h14v16l14-8 7 12-14 8 14 8-7 12-14-8v16H25V44l-14 8-7-12 14-8-14-8 7-12 14 8Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M32 13v39M36 17c-15-5-17 8-4 12s13 10 0 14c-6 2-6 5-1 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="36" cy="17" r="2.3" fill="currentColor" stroke="none"/></svg><div class="pm-kicker">Emergency Medical Services · PM</div><div class="pm-rule"></div><h1>Калькулятор отчётов</h1><div class="pm-subtitle">Paramedic Department · Повышения и еженедельные отчёты</div></header>
@@ -758,6 +781,7 @@ button{border-radius:12px}.remark-btn{background:var(--os-input);color:var(--os-
 
     
 
+    <div class="employee-column">
     <!-- Сотрудник -->
     <div class="card employee-panel">
         <h2>👤 Сотрудник</h2>
@@ -813,6 +837,12 @@ button{border-radius:12px}.remark-btn{background:var(--os-input);color:var(--os-
         </div>
     </div>
 
+    <section class="card output-panel">
+        <div class="output-heading"><div><h2>📄 Готовый отчёт</h2><p>Текст для публикации в Discord</p></div>
+        </div>
+        <textarea id="out" rows="14" aria-label="Готовый текст отчёта"></textarea>
+    </section>
+    </div>
     <div class="work-column">
     <!-- Действия -->
     <div class="card actions-panel">
@@ -873,11 +903,7 @@ button{border-radius:12px}.remark-btn{background:var(--os-input);color:var(--os-
 
         <div id="visualReport"></div>
     </div>
-    <section class="card output-panel">
-        <div class="output-heading"><div><h2>📄 Готовый отчёт</h2><p>Текст для публикации в Discord</p></div>
-        </div>
-        <textarea id="out" rows="14" aria-label="Готовый текст отчёта"></textarea>
-    </section>
+
 
     <footer class="pm-footer"><div><strong>PARAMEDIC DEPARTMENT</strong><span>Emergency Medical Services</span></div><div class="footer-credit">A &amp; A Mercury <span>v4.9</span></div></footer>
 
