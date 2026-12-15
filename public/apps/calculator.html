@@ -740,16 +740,10 @@ button{border-radius:12px}.remark-btn{background:var(--os-input);color:var(--os-
 @media(max-width:800px){body{display:flex;padding:10px}.card{padding:14px}.pm-masthead{padding:12px}.actions-panel table{min-width:520px}}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap">
-<style>html body,html body *:not(svg):not(svg *){font-family:Onest,system-ui,sans-serif!important}button,input,select,textarea{font-family:Onest,system-ui,sans-serif!important}button:focus-visible{outline:2px solid var(--gold,#d3b77d);outline-offset:3px}button{transition:background .18s,border-color .18s,transform .18s} @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}</style><style></style><style>
-body{display:block;max-width:none;padding:clamp(12px,2.4vw,36px);background:#0d1929;color:var(--os-text)}
-:root[data-theme=light] body{background:#e8eff6}
-.calc-header{margin:0 0 24px;padding-right:70px;text-align:left}.calc-header h1{font-size:clamp(22px,2.3vw,34px);margin:7px 0;color:var(--os-text);text-transform:none;letter-spacing:normal;text-shadow:none}.calc-header p{color:var(--os-muted);margin:8px 0}.calc-eyebrow{color:var(--os-gold);letter-spacing:2px;font-size:11px;font-weight:700;margin-bottom:8px}
-#statusBar{max-width:none;margin:0 0 16px;width:100%;border-radius:12px}.calc-layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(300px,1fr);gap:20px;align-items:start}.calc-stack{display:grid;gap:16px;min-width:0}.calc-layout .card{width:100%;max-width:none;margin:0;padding:20px;border-radius:16px;min-width:0}.calc-layout h2{font-size:18px;margin:0 0 16px;border:0;padding:0}.employee-panel .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.actions-panel .table-wrapper{overflow-x:auto}.actions-panel table{min-width:520px}.result-panel{position:sticky;top:12px}.result-panel #visualReport{margin:0 0 16px;box-shadow:none}.result-panel .btn-group{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.result-panel .btn-group button{min-height:44px;padding:10px 6px;font-size:13px;box-shadow:none;border:1px solid var(--os-line);background:var(--os-input);color:var(--os-text)}.result-panel .btn-group #copyBtn{background:#d3b77d;color:#17283b;font-weight:700}.result-panel .btn-group button:last-child{grid-column:1/-1;background:transparent;color:var(--os-muted)}.result-panel .output-panel{margin-top:16px;animation:none}.output-heading h2{margin-bottom:4px}.result-panel textarea#out{min-height:220px;margin-top:12px}.weekly-save-panel{flex-direction:column;align-items:stretch!important}.weekly-save-panel label,.weekly-save-panel input{width:100%}.weekly-save-panel button{min-height:44px;background:var(--os-input);color:var(--os-ok);border:1px solid var(--os-ok);box-shadow:none}.pm-footer{margin-top:24px}
-@media(max-width:900px){.calc-layout{grid-template-columns:1fr}.result-panel{position:static}}@media(max-width:480px){.employee-panel .grid{grid-template-columns:1fr}.calc-layout .card{padding:13px}.result-panel .btn-group{grid-template-columns:1fr}}
-</style></head>
+<style>html body,html body *:not(svg):not(svg *){font-family:Onest,system-ui,sans-serif!important}button,input,select,textarea{font-family:Onest,system-ui,sans-serif!important}button:focus-visible{outline:2px solid var(--gold,#d3b77d);outline-offset:3px}button{transition:background .18s,border-color .18s,transform .18s} @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}</style><style></style></head>
 <body>
 
-<header class="calc-header"><div class="calc-eyebrow">PM OS / PARAMEDIC</div><h1>Калькулятор среднего состава</h1><p>Проверка недельных отчётов и отчётов на повышение</p></header>
+<header class="pm-masthead"><svg class="pm-emblem" viewBox="0 0 64 64" style="color:#c5ac74" aria-hidden="true"><path d="M25 4h14v16l14-8 7 12-14 8 14 8-7 12-14-8v16H25V44l-14 8-7-12 14-8-14-8 7-12 14 8Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M32 13v39M36 17c-15-5-17 8-4 12s13 10 0 14c-6 2-6 5-1 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="36" cy="17" r="2.3" fill="currentColor" stroke="none"/></svg><div class="pm-kicker">Emergency Medical Services · PM</div><div class="pm-rule"></div><h1>Калькулятор отчётов</h1><div class="pm-subtitle">Paramedic Department · Повышения и еженедельные отчёты</div></header>
     <!-- СТАТУС БАР -->
     <div id="statusBar">
         <div class="online-status">
@@ -765,8 +759,8 @@ body{display:block;max-width:none;padding:clamp(12px,2.4vw,36px);background:#0d1
     
 
     <!-- Сотрудник -->
-    <main class="calc-layout"><div class="calc-stack"><div class="card employee-panel">
-        <h2>👤 Данные сотрудника</h2>
+    <div class="card employee-panel">
+        <h2>👤 Сотрудник</h2>
         <div class="grid">
             <input id="fullname" placeholder="Имя Фамилия">
             <input id="static" placeholder="Статик">
@@ -819,10 +813,10 @@ body{display:block;max-width:none;padding:clamp(12px,2.4vw,36px);background:#0d1
         </div>
     </div>
 
-
+    <div class="work-column">
     <!-- Действия -->
     <div class="card actions-panel">
-        <h2>📋 Учёт действий</h2>
+        <h2>📋 Действия</h2>
         <div class="table-wrapper">
             <table id="tbl">
                 <thead>
@@ -869,20 +863,21 @@ body{display:block;max-width:none;padding:clamp(12px,2.4vw,36px);background:#0d1
 
     </div>
     <!-- Отчёт -->
-    <aside class="card result-panel">
-        <div class="calc-eyebrow">REPORT SUMMARY</div><h2>Итоговый отчёт</h2>
-        <div id="visualReport"></div>
+    <div class="card result-panel">
+        <h2>📊 Результаты проверки</h2>
         <div class="btn-group">
             <button onclick="generateReport()">📄 Сформировать отчёт</button>
             <button id="copyBtn" onclick="copyReport()">📋 Копировать отчёт</button>
             <button onclick="resetForm()">🔄 Сбросить</button>
         </div>
 
-    <section class="output-panel">
+        <div id="visualReport"></div>
+    </div>
+    <section class="card output-panel">
         <div class="output-heading"><div><h2>📄 Готовый отчёт</h2><p>Текст для публикации в Discord</p></div>
         </div>
         <textarea id="out" rows="14" aria-label="Готовый текст отчёта"></textarea>
-    </section></aside></main>
+    </section>
 
     <footer class="pm-footer"><div><strong>PARAMEDIC DEPARTMENT</strong><span>Emergency Medical Services</span></div><div class="footer-credit">A &amp; A Mercury <span>v4.9</span></div></footer>
 
@@ -1655,11 +1650,11 @@ applyOSTheme();window.addEventListener('storage',e=>{if(e.key==='pm-theme')apply
     
 (function(){
  const copy=document.getElementById('copyBtn'), panel=document.createElement('div');
- panel.className="weekly-save-panel"; panel.style.cssText='display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0';
+ panel.style.cssText='display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0';
  const label=document.createElement('label');label.textContent='Отчётная неделя (понедельник): ';
  const date=document.createElement('input');date.type='date';date.required=true;label.append(date);
  const button=document.createElement('button');button.type='button';button.textContent='💾 Сохранить отчёт';
- const status=document.createElement('span');status.setAttribute('role','status');panel.append(label,button,status);copy.closest('.btn-group').insertAdjacentElement('afterend',panel);
+ const status=document.createElement('span');status.setAttribute('role','status');panel.append(label,button,status);copy.insertAdjacentElement('afterend',panel);
  function monday(v){const d=new Date(v+'T00:00:00Z');if(!Number.isFinite(d.getTime()))return '';d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);return d.toISOString().slice(0,10)}
  date.value=monday(new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Moscow'}));date.onchange=()=>{if(date.value)date.value=monday(date.value)};
  function sync(){panel.hidden=!isWeekly();panel.style.display=panel.hidden?'none':'flex'}
