@@ -335,7 +335,7 @@ export default {
 
                 return json({
                     service: 'PM OS',
-                    version: '1.9.1',
+                    version: '1.9.2',
                     status: 'ok',
                     database: 'connected',
 
@@ -825,24 +825,34 @@ export default {
                 if(!['Curator','Head','Dep'].includes(u.role))return json({error:'Нет доступа'},403);
                 const db=env.DB, curator=u.role==='Curator';
                 if(method==='GET'){
-                    const tasks=(await db.prepare(curator?'SELECT * FROM curator_tasks ORDER BY id DESC':'SELECT t.*,r.done,r.completed_at FROM curator_tasks t JOIN curator_task_recipients r ON r.task_id=t.id WHERE r.discord_id=? ORDER BY r.done,t.id DESC').bind(...(curator?[]:[u.discord_id])).all()).results;
+                    await syncTaskRoles(db);
+                    const tasks=(await db.prepare(curator?'SELECT * FROM curator_tasks ORDER BY id DESC':'SELECT t.*,r.done,r.completed_at FROM curator_tasks t JOIN curator_task_recipients r ON r.task_id=t.id WHERE r.discord_id=? AND (r.individual=1 OR EXISTS (SELECT 1 FROM curator_task_roles tr JOIN users uu ON uu.discord_id=r.discord_id AND uu.role=tr.role WHERE tr.task_id=r.task_id)) ORDER BY r.done,t.id DESC').bind(...(curator?[]:[u.discord_id])).all()).results;
                     const recipients=(await db.prepare(curator?'SELECT * FROM curator_task_recipients':'SELECT * FROM curator_task_recipients WHERE discord_id=?').bind(...(curator?[]:[u.discord_id])).all()).results;
                     const comments=(await db.prepare(curator?'SELECT * FROM curator_task_comments ORDER BY id':'SELECT * FROM curator_task_comments WHERE discord_id=? ORDER BY id').bind(...(curator?[]:[u.discord_id])).all()).results;
                     const people=curator?(await db.prepare("SELECT discord_id,game_name,static_id,role FROM users WHERE role IN ('Head','Dep') AND is_blocked=0 AND game_name IS NOT NULL ORDER BY role,game_name").all()).results:[];
-                    return json({curator,tasks,recipients,comments,people});
+                    return json({curator,tasks,recipients:recipients.filter(r=>tasks.some(t=>t.id===r.task_id)),comments:comments.filter(c=>tasks.some(t=>t.id===c.task_id)),people});
                 }
                 if(method!=='POST')return json({error:'Метод запрещён'},405);
                 const b=await req.json().catch(()=>null);if(!b)return json({error:'Некорректный запрос'},400);
                 if(b.action==='create'&&curator){
                     if(typeof b.title!=='string'||typeof b.body!=='string'||!b.title.trim()||!b.body.trim()||b.title.length>150||b.body.length>5000||!Array.isArray(b.ids)||!Array.isArray(b.roles))return json({error:'Проверьте поля'},400);
                     const people=(await db.prepare("SELECT discord_id,game_name,static_id,role FROM users WHERE role IN ('Head','Dep') AND is_blocked=0 AND game_name IS NOT NULL").all()).results.filter(x=>b.ids.includes(x.discord_id)||b.roles.includes(x.role));
-                    if(!people.length)return json({error:'Выберите получателей'},400);
+                    const roles=[...new Set(b.roles.filter(x=>['Head','Dep'].includes(x)))];
+                    if(!people.length&&!roles.length)return json({error:'Выберите получателей'},400);
                     const key=crypto.randomUUID();
-                    await db.batch([db.prepare('INSERT INTO curator_tasks(id,title,body,author_name) VALUES(?,?,?,?)').bind(key,b.title.trim(),b.body.trim(),u.game_name),...people.map(x=>db.prepare('INSERT INTO curator_task_recipients(task_id,discord_id,game_name,static_id,role) VALUES(?,?,?,?,?)').bind(key,x.discord_id,x.game_name,x.static_id,x.role))]);
+                    await db.batch([db.prepare('INSERT INTO curator_tasks(id,title,body,author_name) VALUES(?,?,?,?)').bind(key,b.title.trim(),b.body.trim(),u.game_name),...roles.map(role=>db.prepare('INSERT INTO curator_task_roles(task_id,role) VALUES(?,?)').bind(key,role)),...people.map(x=>db.prepare('INSERT INTO curator_task_recipients(task_id,discord_id,game_name,static_id,role,individual) VALUES(?,?,?,?,?,?)').bind(key,x.discord_id,x.game_name,x.static_id,x.role,b.ids.includes(x.discord_id)?1:0))]);
                     return json({ok:true});
                 }
+                if(curator&&b.action==='delete'){await db.batch([db.prepare('DELETE FROM curator_task_comments WHERE task_id=?').bind(String(b.id)),db.prepare('DELETE FROM curator_task_recipients WHERE task_id=?').bind(String(b.id)),db.prepare('DELETE FROM curator_task_roles WHERE task_id=?').bind(String(b.id)),db.prepare('DELETE FROM curator_tasks WHERE id=?').bind(String(b.id))]);return json({ok:true});}
                 if(curator)return json({error:'Недопустимое действие'},403);
-                const r=await db.prepare('SELECT * FROM curator_task_recipients WHERE task_id=? AND discord_id=?').bind(String(b.id||''),u.discord_id).first();if(!r)return json({error:'Нет доступа'},403);
+                await syncTaskRoles(db);
+                const r=await db.prepare('SELECT * FROM curator_task_recipients WHERE task_id=? AND discord_id=? AND (individual=1 OR EXISTS (SELECT 1 FROM curator_task_roles tr JOIN users uu ON uu.discord_id=curator_task_recipients.discord_id AND uu.role=tr.role WHERE tr.task_id=curator_task_recipients.task_id))').bind(String(b.id||''),u.discord_id).first();if(!r)return json({error:'Нет доступа'},403);
+                if(['editComment','deleteComment'].includes(b.action)){
+                    if(b.action==='editComment'&&(typeof b.text!=='string'||!b.text.trim()||b.text.length>5000))return json({error:'Введите комментарий'},400);
+                    const args=[Number(b.commentId),r.task_id,u.discord_id];
+                    const result=await (b.action==='editComment'?db.prepare('UPDATE curator_task_comments SET content=? WHERE id=? AND task_id=? AND discord_id=?').bind(b.text.trim(),...args):db.prepare('DELETE FROM curator_task_comments WHERE id=? AND task_id=? AND discord_id=?').bind(...args)).run();
+                    return result.meta.changes?json({ok:true}):json({error:'Комментарий не найден'},404);
+                }
                 if(b.action==='comment'||b.action==='complete'){
                     if(typeof b.text!=='string'||!b.text.trim()||b.text.length>5000)return json({error:'Введите комментарий или результат'},400);
                     const statements=[db.prepare('INSERT INTO curator_task_comments(task_id,discord_id,content) VALUES(?,?,?)').bind(r.task_id,u.discord_id,b.text.trim())];
@@ -872,13 +882,14 @@ export default {
                 if(method!=='GET')return json({error:'Method not allowed'},405);
                 const pref=await db.prepare('SELECT widgets,widget_size FROM desktop_preferences WHERE discord_id=? AND role=?').bind(u.discord_id,u.role).first();
                 const notes=await db.prepare('SELECT content FROM personal_notes WHERE discord_id=?').bind(u.discord_id).first();
-                const news=allowed.includes('news')?(await db.prepare(u.role==='Curator'?"SELECT t.id,t.title,COUNT(r.discord_id) AS total,COALESCE(SUM(r.done),0) AS done FROM curator_tasks t JOIN curator_task_recipients r ON r.task_id=t.id GROUP BY t.id ORDER BY t.id DESC LIMIT 10":"SELECT t.id,t.title,r.done FROM curator_tasks t JOIN curator_task_recipients r ON r.task_id=t.id WHERE r.discord_id=? ORDER BY r.done,t.id DESC LIMIT 10").bind(...(u.role==='Curator'?[]:[u.discord_id])).all()).results:[];
+                if(allowed.includes('news'))await syncTaskRoles(db);
+                const news=allowed.includes('news')?(await db.prepare(u.role==='Curator'?"SELECT t.id,t.title,COUNT(r.discord_id) AS total,COALESCE(SUM(r.done),0) AS done FROM curator_tasks t JOIN curator_task_recipients r ON r.task_id=t.id GROUP BY t.id ORDER BY t.id DESC LIMIT 10":"SELECT t.id,t.title,r.done FROM curator_tasks t JOIN curator_task_recipients r ON r.task_id=t.id WHERE r.discord_id=? AND (r.individual=1 OR EXISTS (SELECT 1 FROM curator_task_roles tr JOIN users uu ON uu.discord_id=r.discord_id AND uu.role=tr.role WHERE tr.task_id=r.task_id)) ORDER BY r.done,t.id DESC LIMIT 10").bind(...(u.role==='Curator'?[]:[u.discord_id])).all()).results:[];
                 const day=new Date(new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Moscow'})+'T00:00:00Z');day.setUTCDate(day.getUTCDate()-(day.getUTCDay()+6)%7);const week=day.toISOString().slice(0,10);
                 const saved=pref?JSON.parse(pref.widgets).filter(x=>allowed.includes(x)):allowed.slice(0,4);
                 const data={allowed,required,widgets:[...required.filter(x=>!saved.includes(x)),...saved],size:pref?.widget_size||'compact',notes:notes?.content||'',news,week,user:{game_name:u.game_name,static_id:u.static_id,role:u.role}};
                 if(allowed.includes('leaders')){data.leaders=(await db.prepare('SELECT game_name,total_points FROM weekly_reports WHERE week_start=? AND norm_completed=1 ORDER BY total_points DESC LIMIT 5').bind(week).all()).results;data.bonus=await db.prepare('SELECT COUNT(*) AS n,COALESCE(SUM(total_points),0) AS points FROM weekly_reports WHERE week_start=? AND norm_completed=1').bind(week).first();}
                 if(allowed.includes('pending'))data.pending=(await db.prepare("SELECT COUNT(*) AS n FROM users WHERE role='Pending' AND is_blocked=0").first()).n;
-                if(allowed.includes('health'))data.health={version:'1.9.1',api:true,db:true};
+                if(allowed.includes('health'))data.health={version:'1.9.2',api:true,db:true};
                 if(u.role==='INTS'){
                     data.norm=u.static_id?await db.prepare("SELECT total_points,instructor_points,norm_completed FROM weekly_reports WHERE static_id=? AND week_start=? AND report_type='instructor'").bind(u.static_id,week).first():null;
                     data.trend=u.static_id?(await db.prepare("SELECT week_start,total_points FROM weekly_reports WHERE static_id=? AND report_type='instructor' AND week_start<=? ORDER BY week_start DESC LIMIT 6").bind(u.static_id,week).all()).results:[];
@@ -1111,3 +1122,5 @@ export default {
         }
     }
 };
+
+async function syncTaskRoles(db){await db.prepare("INSERT OR IGNORE INTO curator_task_recipients(task_id,discord_id,game_name,static_id,role,individual) SELECT tr.task_id,u.discord_id,u.game_name,u.static_id,u.role,0 FROM curator_task_roles tr JOIN users u ON u.role=tr.role WHERE u.is_blocked=0 AND u.game_name IS NOT NULL").run();}
