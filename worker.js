@@ -334,7 +334,7 @@ export default {
 
                 return json({
                     service: 'PM OS',
-                    version: '1.7.5',
+                    version: '1.9.0',
                     status: 'ok',
                     database: 'connected',
 
@@ -816,6 +816,50 @@ export default {
                 }, 403);
             }
 
+
+
+            if (path === '/api/desktop') {
+                const allowed = ({"Curator": ["week", "notes", "leaders", "bonus", "manage", "health", "news"], "Head": ["week", "notes", "leaders", "bonus", "news"], "Dep": ["week", "notes", "pending", "news"], "INTS": ["norm", "checks", "trend", "bosses", "week", "favorites", "quick", "notes", "id", "news"]})[u.role];
+                if (!allowed) return json({error:'Нет доступа'},403);
+                const db=env.DB;
+                if(method==='POST'){
+                    const b=await req.json().catch(()=>null);
+                    if(!b)return json({error:'Некорректный запрос'},400);
+                    if(b.action==='preferences'){
+                        if(!Array.isArray(b.widgets)||b.widgets.some(x=>!allowed.includes(x))||new Set(b.widgets).size!==b.widgets.length||!['compact','standard'].includes(b.size))return json({error:'Недопустимые настройки'},400);
+                        await db.prepare('INSERT INTO desktop_preferences(discord_id,role,widgets,widget_size) VALUES(?,?,?,?) ON CONFLICT(discord_id,role) DO UPDATE SET widgets=excluded.widgets,widget_size=excluded.widget_size,updated_at=CURRENT_TIMESTAMP').bind(u.discord_id,u.role,JSON.stringify(b.widgets),b.size).run();
+                    }else if(b.action==='notes'){
+                        if(typeof b.content!=='string'||b.content.length>10000)return json({error:'До 10000 символов'},400);
+                        await db.prepare('INSERT INTO personal_notes(discord_id,content) VALUES(?,?) ON CONFLICT(discord_id) DO UPDATE SET content=excluded.content,updated_at=CURRENT_TIMESTAMP').bind(u.discord_id,b.content).run();
+                    }else if(['publish','edit','delete'].includes(b.action)){
+                        if(u.role!=='Curator')return json({error:'Нет доступа'},403);
+                        if(b.action==='delete')await db.prepare('DELETE FROM announcements WHERE id=?').bind(b.id).run();
+                        else {
+                            if(typeof b.title!=='string'||typeof b.body!=='string'||!b.title.trim()||!b.body.trim()||b.title.length>150||b.body.length>5000)return json({error:'Проверьте текст'},400);
+                            if(b.action==='edit')await db.prepare('UPDATE announcements SET title=?,body=?,updated_at=CURRENT_TIMESTAMP WHERE id=?').bind(b.title,b.body,b.id).run();
+                            else await db.batch([db.prepare('INSERT INTO announcements(title,body,author_id,author_name) VALUES(?,?,?,?)').bind(b.title,b.body,u.discord_id,u.game_name),db.prepare("INSERT INTO notification_events(app,title,detail,audience) VALUES('regulation','Объявление руководства',?,'all')").bind(b.title)]);
+                        }
+                    }else return json({error:'Неизвестное действие'},400);
+                    return json({ok:true});
+                }
+                if(method!=='GET')return json({error:'Method not allowed'},405);
+                const pref=await db.prepare('SELECT widgets,widget_size FROM desktop_preferences WHERE discord_id=? AND role=?').bind(u.discord_id,u.role).first();
+                const notes=await db.prepare('SELECT content FROM personal_notes WHERE discord_id=?').bind(u.discord_id).first();
+                const news=(await db.prepare('SELECT * FROM announcements ORDER BY id DESC LIMIT 20').all()).results;
+                const day=new Date(new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Moscow'})+'T00:00:00Z');day.setUTCDate(day.getUTCDate()-(day.getUTCDay()+6)%7);const week=day.toISOString().slice(0,10);
+                const data={allowed,widgets:pref?JSON.parse(pref.widgets).filter(x=>allowed.includes(x)):allowed.slice(0,4),size:pref?.widget_size||'compact',notes:notes?.content||'',news,week,user:{game_name:u.game_name,static_id:u.static_id,role:u.role}};
+                if(allowed.includes('leaders')){data.leaders=(await db.prepare('SELECT game_name,total_points FROM weekly_reports WHERE week_start=? AND norm_completed=1 ORDER BY total_points DESC LIMIT 5').bind(week).all()).results;data.bonus=await db.prepare('SELECT COUNT(*) AS n,COALESCE(SUM(total_points),0) AS points FROM weekly_reports WHERE week_start=? AND norm_completed=1').bind(week).first();}
+                if(allowed.includes('pending'))data.pending=(await db.prepare("SELECT COUNT(*) AS n FROM users WHERE role='Pending' AND is_blocked=0").first()).n;
+                if(allowed.includes('health'))data.health={version:'1.9.0',api:true,db:true};
+                if(u.role==='INTS'){
+                    data.norm=u.static_id?await db.prepare("SELECT total_points,instructor_points,norm_completed FROM weekly_reports WHERE static_id=? AND week_start=? AND report_type='instructor'").bind(u.static_id,week).first():null;
+                    data.trend=u.static_id?(await db.prepare("SELECT week_start,total_points FROM weekly_reports WHERE static_id=? AND report_type='instructor' AND week_start<=? ORDER BY week_start DESC LIMIT 6").bind(u.static_id,week).all()).results:[];
+                    data.checks=await db.prepare('SELECT COUNT(*) AS n,COALESCE(SUM(norm_completed),0) AS passed FROM weekly_reports WHERE checked_by=? AND week_start=?').bind(u.discord_id,week).first();
+                    data.bosses=(await db.prepare("SELECT game_name,role FROM users WHERE role IN ('Curator','Head','Dep') AND is_blocked=0 ORDER BY CASE role WHEN 'Curator' THEN 0 WHEN 'Head' THEN 1 ELSE 2 END,game_name").all()).results;
+                    data.favorites=(await db.prepare('SELECT i.item_id FROM regulation_favorites f JOIN regulation_items i ON i.item_id=f.item_id WHERE f.discord_id=? ORDER BY i.sort_order LIMIT 20').bind(u.discord_id).all()).results;
+                }
+                return json(data);
+            }
 
             if (path === '/api/notifications') {
                 if (!['Curator','Head','Dep','INTS'].includes(u.role)) return json({error:'Forbidden'},403);
