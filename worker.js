@@ -335,7 +335,7 @@ export default {
 
                 return json({
                     service: 'PM OS',
-                    version: '1.10.1',
+                    version: '1.11.0',
                     status: 'ok',
                     database: 'connected',
 
@@ -931,7 +931,7 @@ export default {
                 const data={allowed,required,widgets:[...required.filter(x=>!saved.includes(x)),...saved],size:pref?.widget_size||'compact',notes:notes?.content||'',news,week,user:{game_name:u.game_name,static_id:u.static_id,role:u.role}};
                 if(allowed.includes('leaders')){data.leaders=(await db.prepare('SELECT game_name,total_points FROM weekly_reports WHERE week_start=? AND norm_completed=1 ORDER BY total_points DESC LIMIT 5').bind(week).all()).results;data.bonus=await db.prepare('SELECT COUNT(*) AS n,COALESCE(SUM(total_points),0) AS points FROM weekly_reports WHERE week_start=? AND norm_completed=1').bind(week).first();}
                 if(allowed.includes('pending'))data.pending=(await db.prepare("SELECT COUNT(*) AS n FROM users WHERE role='Pending' AND is_blocked=0").first()).n;
-                if(allowed.includes('health'))data.health={version:'1.10.1',api:true,db:true};
+                if(allowed.includes('health'))data.health={version:'1.11.0',api:true,db:true};
                 if(u.role==='INTS'){
                     data.norm=u.static_id?await db.prepare("SELECT total_points,instructor_points,norm_completed FROM weekly_reports WHERE static_id=? AND week_start=? AND report_type='instructor'").bind(u.static_id,week).first():null;
                     data.trend=u.static_id?(await db.prepare("SELECT week_start,total_points FROM weekly_reports WHERE static_id=? AND report_type='instructor' AND week_start<=? ORDER BY week_start DESC LIMIT 6").bind(u.static_id,week).all()).results:[];
@@ -959,12 +959,23 @@ export default {
                 }
                 if(method!=='GET')return json({error:'Method not allowed'},405);
                 const unread=active+' AND NOT EXISTS(SELECT 1 FROM notification_reads r WHERE r.event_id=e.id AND r.discord_id=?)';
-                const rows=await db.prepare('SELECT e.id,e.app,e.title,e.detail,e.created_at,0 AS read FROM notification_events e WHERE '+unread+' ORDER BY e.id DESC LIMIT 100').bind(...activeArgs,u.discord_id).all();
-                const counts=await db.prepare('SELECT e.app,COUNT(*) AS total FROM notification_events e WHERE '+unread+' GROUP BY e.app').bind(...activeArgs,u.discord_id).all();
+                // Evaluate the visibility and unread predicates once for both the inbox and badges.
+                const result=await db.prepare(`WITH inbox AS MATERIALIZED (
+                    SELECT e.id,e.app,e.title,e.detail,e.created_at
+                    FROM notification_events e WHERE ${unread}
+                ), recent AS (
+                    SELECT * FROM inbox ORDER BY id DESC LIMIT 100
+                )
+                SELECT 'event' AS kind,id,app,title,detail,created_at,NULL AS total FROM recent
+                UNION ALL
+                SELECT 'count',NULL,app,NULL,NULL,NULL,COUNT(*) FROM inbox GROUP BY app
+                `).bind(...activeArgs,u.discord_id).all();
+                const events=result.results.filter(x=>x.kind==='event').sort((a,b)=>b.id-a.id).map(({kind,total,...event})=>({...event,read:0}));
+                const counts=Object.fromEntries(result.results.filter(x=>x.kind==='count').map(x=>[x.app,x.total]));
                 const tasks={};
                 if(['Curator','Head','Dep'].includes(u.role)) tasks.employees=(await db.prepare("SELECT COUNT(*) AS n FROM users WHERE role='Pending' AND is_blocked=0").first()).n;
                 if(u.role==='Curator') tasks.regulation=(await db.prepare("SELECT COUNT(*) AS n FROM regulation_proposals WHERE status='pending'").first()).n;
-                return json({events:rows.results,counts:Object.fromEntries(counts.results.map(x=>[x.app,x.total])),tasks});
+                return json({events,counts,tasks});
             }
 
             if (path === '/api/regulation') {
