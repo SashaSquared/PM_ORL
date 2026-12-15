@@ -335,7 +335,7 @@ export default {
 
                 return json({
                     service: 'PM OS',
-                    version: '1.9.3',
+                    version: '1.9.5',
                     status: 'ok',
                     database: 'connected',
 
@@ -655,6 +655,11 @@ export default {
                 );
             }
 
+            if (isRead && /^\/wallpapers\/(dark|light)\/[1-5](-thumb)?\.webp$/.test(path)) {
+                if (!u || !profileCompleted(u) || u.role === 'Pending') return json({error:'Forbidden'},403);
+                return serveAsset(req, env, path);
+            }
+
             /* ЗАЩИТА API */
 
             if (!u) {
@@ -863,6 +868,23 @@ export default {
                 return json({error:'Недопустимое действие'},400);
             }
 
+            if (path === '/api/wallpapers') {
+                if (!profileCompleted(u) || u.role === 'Pending') return json({error:'Forbidden'},403);
+                const db=env.DB;
+                if(method==='GET') {
+                    const row=await db.prepare('SELECT dark,light FROM wallpaper_preferences WHERE discord_id=?').bind(u.discord_id).first();
+                    return json(row || {dark:0,light:0});
+                }
+                if(method==='POST') {
+                    const b=await req.json().catch(()=>null);
+                    if(!b || !['dark','light'].includes(b.theme) || !Number.isInteger(b.id) || b.id<0 || b.id>5) return json({error:'Недопустимые обои'},400);
+                    const col=b.theme==='dark'?'dark':'light';
+                    await db.prepare(`INSERT INTO wallpaper_preferences(discord_id,${col}) VALUES(?,?) ON CONFLICT(discord_id) DO UPDATE SET ${col}=excluded.${col}`).bind(u.discord_id,b.id).run();
+                    return json({ok:true});
+                }
+                return json({error:'Method not allowed'},405);
+            }
+
             if (path === '/api/desktop') {
                 const allowed = ({Curator:['week','news','notes','leaders','bonus','health'],Head:['week','news','notes','leaders','bonus'],Dep:['week','news','notes','pending'],INTS:['week','norm','checks','trend','bosses','favorites','notes']})[u.role];
                 const required = u.role==='INTS'?['week']:['week','news'];
@@ -890,7 +912,7 @@ export default {
                 const data={allowed,required,widgets:[...required.filter(x=>!saved.includes(x)),...saved],size:pref?.widget_size||'compact',notes:notes?.content||'',news,week,user:{game_name:u.game_name,static_id:u.static_id,role:u.role}};
                 if(allowed.includes('leaders')){data.leaders=(await db.prepare('SELECT game_name,total_points FROM weekly_reports WHERE week_start=? AND norm_completed=1 ORDER BY total_points DESC LIMIT 5').bind(week).all()).results;data.bonus=await db.prepare('SELECT COUNT(*) AS n,COALESCE(SUM(total_points),0) AS points FROM weekly_reports WHERE week_start=? AND norm_completed=1').bind(week).first();}
                 if(allowed.includes('pending'))data.pending=(await db.prepare("SELECT COUNT(*) AS n FROM users WHERE role='Pending' AND is_blocked=0").first()).n;
-                if(allowed.includes('health'))data.health={version:'1.9.3',api:true,db:true};
+                if(allowed.includes('health'))data.health={version:'1.9.5',api:true,db:true};
                 if(u.role==='INTS'){
                     data.norm=u.static_id?await db.prepare("SELECT total_points,instructor_points,norm_completed FROM weekly_reports WHERE static_id=? AND week_start=? AND report_type='instructor'").bind(u.static_id,week).first():null;
                     data.trend=u.static_id?(await db.prepare("SELECT week_start,total_points FROM weekly_reports WHERE static_id=? AND report_type='instructor' AND week_start<=? ORDER BY week_start DESC LIMIT 6").bind(u.static_id,week).all()).results:[];
