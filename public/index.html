@@ -503,6 +503,13 @@ footer{
 #apps .tile[data-notify-app="settings"]{--tile-bg:#293644;--tile-ink:#B9CADC;}
 @media(prefers-reduced-motion:reduce){#apps .app,#apps .app .tile[data-notify-app]{transform:none!important;transition:none!important;}}
 </style>
+<style id="stable-desktop-motion">
+@keyframes desktopFade{from{opacity:0}to{opacity:1}}
+#desktop:not([hidden]){animation:desktopFade .2s ease-out both;}
+#desktop .app,#desktop .widget,#desktop .profile{animation:none!important;}
+#desktop .app:hover{transform:none;}
+@media(prefers-reduced-motion:reduce){#desktop:not([hidden]){animation:none!important;}}
+</style>
 </head>
 
 <body>
@@ -708,6 +715,7 @@ let loaded = false;
 let allowedApps = new Set();
 let frameApp = null;
 let returningHome = false;
+let renderedAppKeys = null;
 const navState = key => ({pmNavigation:true, app:key});
 if (!history.state?.pmNavigation) history.replaceState(navState(null),'');
 
@@ -741,19 +749,21 @@ window.addEventListener('popstate',()=>{
     returningHome = false;
     if(!loaded) return;
     if(history.state?.pmNavigation && history.state.app && showApplication(history.state.app)) return;
-    showDesktop();
     loadProfile();
 });
 
 function renderApps(permissions){
 
-    $('apps').replaceChildren();
     allowedApps = new Set(applications.filter(a=>permissions[a.key]===true).map(a=>a.key));
 
     const available = applications.filter(
         app => permissions[app.key] === true
     );
 
+    const signature = available.map(app=>app.key).join("|");
+    if(renderedAppKeys === signature) return;
+    renderedAppKeys = signature;
+    $('apps').replaceChildren();
     available.forEach((app,i)=>{
 
         const button = document.createElement('button');
@@ -761,7 +771,7 @@ function renderApps(permissions){
         button.className = 'app';
         button.dataset.layoutKey=app.key;
 
-        button.style.animationDelay = `${i*70}ms`;
+
 
         button.innerHTML = `
             <span class="tile ${app.color}" data-notify-app="${app.key}">
@@ -841,8 +851,8 @@ async function loadProfile(){
         }
 
         renderApps(data.apps);
-        window.loadAppLayout?.(user.role);
-        window.refreshDesktop?.();
+        await window.loadAppLayout?.(user.role);
+        await window.refreshDesktop?.();
 
         $('loading').hidden = true;
         loaded = true;
@@ -867,7 +877,6 @@ function home(){
         returningHome = true;
         history.back();
     }else{
-        showDesktop();
         loadProfile();
     }
 }
