@@ -925,7 +925,7 @@ export default {
                 return json({ok:true});
             }
             if (path === '/api/desktop') {
-                const allowed = ({Curator:['week','news','notes','leaders','bonus','health'],Head:['week','news','notes','leaders','bonus'],Dep:['week','news','notes','pending'],INTS:['week','norm','checks','trend','bosses','favorites','notes']})[u.role];
+                const allowed = ({Curator:['week','news','notes','leaders','bonus','health'],Head:['week','news','notes','leaders','bonus'],Dep:['week','news','notes','pending'],INTS:['week','checks','trend','bosses','favorites','notes']})[u.role];
                 const required = u.role==='INTS'?['week']:['week','news'];
                 if (!allowed) return json({error:'Нет доступа'},403);
                 const db=env.DB;
@@ -951,9 +951,9 @@ export default {
                 const data={allowed,required,widgets:[...required.filter(x=>!saved.includes(x)),...saved],size:pref?.widget_size||'compact',notes:notes?.content||'',news,week,user:{game_name:u.game_name,static_id:u.static_id,role:u.role}};
                 if(allowed.includes('leaders')){data.leaders=(await db.prepare('SELECT game_name,total_points FROM weekly_reports WHERE week_start=? AND norm_completed=1 ORDER BY total_points DESC LIMIT 5').bind(week).all()).results;data.bonus=await db.prepare('SELECT COUNT(*) AS n,COALESCE(SUM(total_points),0) AS points FROM weekly_reports WHERE week_start=? AND norm_completed=1').bind(week).first();}
                 if(allowed.includes('pending'))data.pending=(await db.prepare("SELECT COUNT(*) AS n FROM users WHERE role='Pending' AND is_blocked=0").first()).n;
-                if(allowed.includes('health'))data.health={version:'1.11.7',api:true,db:true};
+                if(allowed.includes('health'))data.health={version:'1.12.2',api:true,db:true};
                 if(u.role==='INTS'){
-                    data.norm=u.static_id?await db.prepare("SELECT total_points,instructor_points,norm_completed FROM weekly_reports WHERE static_id=? AND week_start=? AND report_type='instructor'").bind(u.static_id,week).first():null;
+
                     data.trend=u.static_id?(await db.prepare("SELECT week_start,total_points FROM weekly_reports WHERE static_id=? AND report_type='instructor' AND week_start<=? ORDER BY week_start DESC LIMIT 6").bind(u.static_id,week).all()).results:[];
                     data.checks=await db.prepare('SELECT COUNT(*) AS n,COALESCE(SUM(norm_completed),0) AS passed FROM weekly_reports WHERE checked_by=? AND week_start=?').bind(u.discord_id,week).first();
                     data.bosses=(await db.prepare("SELECT game_name,role FROM users WHERE role IN ('Curator','Head','Dep') AND is_blocked=0 ORDER BY CASE role WHEN 'Curator' THEN 0 WHEN 'Head' THEN 1 ELSE 2 END,game_name").all()).results;
