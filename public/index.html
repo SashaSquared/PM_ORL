@@ -381,32 +381,30 @@ iframe{
 .dock{
     align-self:center;
     display:flex;
-    padding:0;
+    justify-content:center;
+    padding:5px 25px;
+    margin:5px 0;
+    border:1px solid #42576b;
+    border-radius:18px;
+    background:#203449;
+    box-shadow:0 3px 12px #0003;
+    flex-shrink:0;
 }
-
-.shell:not(:has(.window:not([hidden]))) .dock{
-    display:none;
-}
-
+.shell:not(:has(.window:not([hidden]))) .dock{display:none;}
 .dock button{
-    width:32px;
-    height:32px;
-    padding:5px;
-    border-radius:9px;
-    background:var(--line);
-    border:0;
-    display:grid;
-    place-items:center;
+    width:42px;height:42px;padding:8px;
+    border-radius:12px;background:#142f49;color:#70c5ff;
+    border:1px solid #70c5ff;display:grid;place-items:center;
+    cursor:pointer;transition:transform .18s,background .18s,box-shadow .18s;
 }
-
-.dock button:hover{
-    background:var(--panel);
-}
-
-.dock button svg{
-    width:19px;
-    height:19px;
-}
+.dock button:hover{background:#1b405e;transform:translateY(-1px);box-shadow:0 0 10px #70c5ff30;}
+.dock button:active{transform:scale(.94);}
+.dock button:focus-visible{outline:2px solid currentColor;outline-offset:3px;}
+.dock button svg{width:24px;height:24px;stroke-width:1.9;}
+.light .dock{background:#e2ebf4;border-color:#bacddd;box-shadow:0 3px 12px #18334c15;}
+.light .dock button{background:#d4e8f8;color:#24638e;border-color:#528bb5;}
+.light .dock button:hover{background:#c2dff4;}
+@media(prefers-reduced-motion:reduce){.dock button{transition:none;}}
 
 svg{
     width:23px;
@@ -441,7 +439,7 @@ footer{
 }
 
 .shell:has(.window:not([hidden])) .dock{
-    padding:3px 0;
+    padding:5px 25px;
 }
 
 .shell:has(.window:not([hidden])) footer{
@@ -641,7 +639,7 @@ const icons = {
         '<path d="m3 5 6-3 6 3 6-3v17l-6 3-6-3-6 3Zm6-3v17m6-14v17"/>',
 
     home:
-        '<path d="m3 10 9-7 9 7v11h-6v-7H9v7H3Z"/>'
+        '<path d="m3 10 9-7 9 7M5 9v11a1 1 0 0 0 1 1h4v-7h4v7h4a1 1 0 0 0 1-1V9"/>'
 };
 
 function svg(name){
