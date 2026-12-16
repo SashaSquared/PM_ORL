@@ -1055,7 +1055,7 @@ export default {
             }
 
             if (path === '/api/seniority' && method === 'POST') {
-                if (!['Curator','Head','Dep','INTS'].includes(u.role)) return json({error:'Нет доступа'},403);
+                if (!['Curator','Head','Dep'].includes(u.role)) return json({error:'Нет доступа'},403);
                 const b=await req.json().catch(()=>null), sid=String(b?.static_id??''), date=String(b?.date??'');
                 const d=new Date(date+'T00:00:00Z');
                 if (!/^\d{1,20}$/.test(sid)||!/^\d{4}-\d{2}-\d{2}$/.test(date)||isNaN(d)||d.toISOString().slice(0,10)!==date) return json({error:'Некорректная дата или Static ID'},400);
@@ -1071,7 +1071,7 @@ export default {
                     if (!validWeek(week)) return json({error:'Некорректная неделя'},400);
                     const rows = await env.DB.prepare('SELECT r.*, s.service_date FROM weekly_reports r LEFT JOIN employee_seniority s ON s.static_id=r.static_id WHERE r.week_start=? ORDER BY r.total_points DESC').bind(week).all();
                     const roster = await env.DB.prepare("SELECT game_name,static_id FROM users WHERE role='INTS' AND is_blocked=0 ORDER BY game_name").all();
-                    return json({reports:rows.results.map(r=>({...r,can_edit:canEditReport(u,r),can_delete:canDeleteReport(u,r)})),instructors:roster.results});
+                    return json({can_export:['Curator','Head','Dep'].includes(u.role),reports:rows.results.map(r=>({...r,can_edit:canEditReport(u,r),can_delete:canDeleteReport(u,r)})),instructors:roster.results});
                 }
                 if (method === 'POST') {
                     const b = await req.json().catch(()=>null);
