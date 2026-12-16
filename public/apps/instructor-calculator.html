@@ -32,18 +32,21 @@ authorize();setInterval(()=>{if(!document.hidden)authorize();},15000);document.a
 (function(){
  const copy=document.getElementById('copy'), panel=document.createElement('div');
  panel.className='save-panel';
- const label=document.createElement('label');label.textContent='Отчётная неделя (понедельник): ';
- const date=document.createElement('input');date.type='date';date.required=true;label.append(date);
+ const label=document.createElement('div');label.style.cssText='width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid currentColor;border-radius:10px;display:grid;gap:4px';
+ const heading=document.createElement('span');heading.textContent='Отчётная неделя · МСК';
+ const date=document.createElement('strong');date.style.fontSize='16px';
+ const hint=document.createElement('small');hint.textContent='Определяется автоматически';label.append(heading,date,hint);
  const button=document.createElement('button');button.type='button';button.textContent='💾 Сохранить отчёт';
  const status=document.createElement('span');status.setAttribute('role','status');panel.append(label,button,status);copy.parentElement.insertAdjacentElement('afterend',panel);
  function monday(v){const d=new Date(v+'T00:00:00Z');if(!Number.isFinite(d.getTime()))return '';d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);return d.toISOString().slice(0,10)}
- date.value=monday(new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Moscow'}));date.onchange=()=>{if(date.value)date.value=monday(date.value)};
+ function updateWeek(){const start=monday(new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Moscow'}));const end=new Date(start+'T00:00:00Z');end.setUTCDate(end.getUTCDate()+6);const fmt=new Intl.DateTimeFormat('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'UTC'});date.textContent=fmt.format(new Date(start+'T00:00:00Z'))+' — '+fmt.format(end);return start;}
+ updateWeek();setInterval(()=>{if(!document.hidden)updateWeek()},30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateWeek()});window.addEventListener('focus',updateWeek);
  function sync(){panel.hidden=!weekly();panel.style.display=panel.hidden?'none':'grid'}
  document.getElementById('promo').addEventListener('change',sync);sync();
  button.onclick=async()=>{if(!weekly())return;button.disabled=true;status.textContent='Сохранение…';try{
  render();
- const payload={report_type:'instructor',game_name:$('fullname').value,static_id:$('static').value,week_start:date.value,remarks:$('remarks').value,report_data:{rows:actions.map(([id])=>({total:Number($('t-'+id).value),rejected:Number($('r-'+id).value)})),seniority:$('seniority').value}};
- if(!payload.week_start)throw Error('Выберите неделю');
+ const payload={report_type:'instructor',game_name:$('fullname').value,static_id:$('static').value,week_start:updateWeek(),remarks:$('remarks').value,report_data:{rows:actions.map(([id])=>({total:Number($('t-'+id).value),rejected:Number($('r-'+id).value)})),seniority:$('seniority').value}};
+ 
  const r=await fetch('/api/weekly-reports',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const d=await r.json();if(!r.ok)throw Error(d.error||'Ошибка сохранения');status.textContent='✅ Сохранено · '+d.total_points+' баллов';
  }catch(e){status.textContent='❌ '+e.message}finally{button.disabled=false}};
 })();
