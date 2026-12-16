@@ -955,7 +955,7 @@ export default {
                 if(u.role==='INTS'){
 
                     data.trend=u.static_id?(await db.prepare("SELECT week_start,total_points FROM weekly_reports WHERE static_id=? AND report_type='instructor' AND week_start<=? ORDER BY week_start DESC LIMIT 6").bind(u.static_id,week).all()).results:[];
-                    data.checks=await db.prepare('SELECT COUNT(*) AS n,COALESCE(SUM(norm_completed),0) AS passed FROM weekly_reports WHERE checked_by=? AND week_start=?').bind(u.discord_id,week).first();
+                    data.checks=await db.prepare('SELECT COUNT(*) AS n FROM weekly_reports WHERE checked_by=? AND week_start=?').bind(u.discord_id,week).first();
                     data.bosses=(await db.prepare("SELECT game_name,role FROM users WHERE role IN ('Curator','Head','Dep') AND is_blocked=0 ORDER BY CASE role WHEN 'Curator' THEN 0 WHEN 'Head' THEN 1 ELSE 2 END,game_name").all()).results;
                     data.favorites=(await db.prepare('SELECT i.item_id FROM regulation_favorites f JOIN regulation_items i ON i.item_id=f.item_id WHERE f.discord_id=? ORDER BY i.sort_order LIMIT 20').bind(u.discord_id).all()).results;
                 }
