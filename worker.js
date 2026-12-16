@@ -335,7 +335,7 @@ export default {
 
                 return json({
                     service: 'PM OS',
-                    version: '1.11.0',
+                    version: '1.11.7',
                     status: 'ok',
                     database: 'connected',
 
@@ -850,7 +850,7 @@ export default {
                     const roles=[...new Set(b.roles.filter(x=>allowedRoles.includes(x)))];
                     if(!people.length&&!roles.length)return json({error:'Выберите получателей'},400);
                     const key=crypto.randomUUID();
-                    await db.batch([db.prepare('INSERT INTO curator_tasks(id,title,body,author_name,author_id,author_role) VALUES(?,?,?,?,?,?)').bind(key,b.title.trim(),b.body.trim(),u.game_name,u.discord_id,u.role),...roles.map(role=>db.prepare('INSERT INTO curator_task_roles(task_id,role) VALUES(?,?)').bind(key,role)),...people.map(x=>db.prepare('INSERT INTO curator_task_recipients(task_id,discord_id,game_name,static_id,role,individual) VALUES(?,?,?,?,?,?)').bind(key,x.discord_id,x.game_name,x.static_id,x.role,b.ids.includes(x.discord_id)?1:0))]);
+                    await db.batch([db.prepare('INSERT INTO curator_tasks(id,title,body,author_name,author_id,author_role) VALUES(?,?,?,?,?,?)').bind(key,b.title.trim(),b.body.trim(),u.game_name,u.discord_id,u.role),...roles.map(role=>db.prepare('INSERT INTO curator_task_roles(task_id,role) VALUES(?,?)').bind(key,role)),...people.map(x=>db.prepare('INSERT INTO curator_task_recipients(task_id,discord_id,game_name,static_id,role,individual) VALUES(?,?,?,?,?,?)').bind(key,x.discord_id,x.game_name,x.static_id,x.role,b.ids.includes(x.discord_id)?1:0)),...taskNotice(db,u,people.map(x=>x.discord_id),'Новое поручение',b.title.trim())]);
                     return json({ok:true});
                 }
                 if(manager&&b.action==='delete'){const task=await db.prepare('SELECT author_id FROM curator_tasks WHERE id=?').bind(String(b.id)).first();if(!task||(!curator&&task.author_id!==u.discord_id))return json({error:'Нет доступа'},403);await db.batch([db.prepare('DELETE FROM curator_task_comments WHERE task_id=?').bind(String(b.id)),db.prepare('DELETE FROM curator_task_recipients WHERE task_id=?').bind(String(b.id)),db.prepare('DELETE FROM curator_task_roles WHERE task_id=?').bind(String(b.id)),db.prepare('DELETE FROM curator_tasks WHERE id=?').bind(String(b.id))]);return json({ok:true});}
@@ -864,7 +864,7 @@ export default {
                 if(b.action==='editTask'){
                     if(!own||!manager)return json({error:'Нет доступа'},403);
                     if(typeof b.title!=='string'||typeof b.body!=='string'||!b.title.trim()||!b.body.trim()||b.title.length>150||b.body.length>5000)return json({error:'Проверьте поля'},400);
-                    await db.prepare('UPDATE curator_tasks SET title=?,body=?,edited_at=CURRENT_TIMESTAMP WHERE id=?').bind(b.title.trim(),b.body.trim(),taskId).run();return json({ok:true});
+                    await db.batch([db.prepare('UPDATE curator_tasks SET title=?,body=?,edited_at=CURRENT_TIMESTAMP WHERE id=?').bind(b.title.trim(),b.body.trim(),taskId),...taskNotice(db,u,await taskTargets(db,taskId),'Поручение изменено',b.title.trim())]);return json({ok:true});
                 }
                 if(b.action==='view'&&r){await db.prepare('UPDATE curator_task_recipients SET viewed_at=COALESCE(viewed_at,CURRENT_TIMESTAMP) WHERE task_id=? AND discord_id=?').bind(taskId,u.discord_id).run();return json({ok:true});}
                 if(['editComment','deleteComment'].includes(b.action)){
@@ -876,11 +876,18 @@ export default {
                 if(b.action==='comment'||b.action==='complete'){
                     if(b.action==='complete'&&!r)return json({error:'Нет доступа'},403);
                     if(typeof b.text!=='string'||!b.text.trim()||b.text.length>5000)return json({error:'Введите комментарий или результат'},400);
-                    let reply=null;
-                    if(b.replyTo!=null){const parent=await db.prepare('SELECT id FROM curator_task_comments WHERE id=? AND task_id=?').bind(Number(b.replyTo),taskId).first();if(!parent)return json({error:'Комментарий не найден'},404);reply=parent.id;}
+                    let reply=null,replyAuthor=null;
+                    if(b.replyTo!=null){const parent=await db.prepare('SELECT id,discord_id FROM curator_task_comments WHERE id=? AND task_id=?').bind(Number(b.replyTo),taskId).first();if(!parent)return json({error:'Комментарий не найден'},404);reply=parent.id;replyAuthor=parent.discord_id;}
                     const statements=[db.prepare('INSERT INTO curator_task_comments(task_id,discord_id,content,reply_to,author_name,author_role) VALUES(?,?,?,?,?,?)').bind(taskId,u.discord_id,b.text.trim(),reply,u.game_name||u.username,u.role)];
                     if(r)statements.push(db.prepare('UPDATE curator_task_recipients SET viewed_at=COALESCE(viewed_at,CURRENT_TIMESTAMP) WHERE task_id=? AND discord_id=?').bind(taskId,u.discord_id));
                     if(b.action==='complete')statements.push(db.prepare('UPDATE curator_task_recipients SET done=1,completed_at=COALESCE(completed_at,CURRENT_TIMESTAMP) WHERE task_id=? AND discord_id=?').bind(taskId,u.discord_id));
+                    const targets=await taskTargets(db,taskId);
+                    const recipients=own||curator?targets:[task.author_id];
+                    if(curator&&!own)recipients.push(task.author_id);
+                    if(replyAuthor&&[task.author_id,...targets].includes(replyAuthor))recipients.push(replyAuthor);
+                    if(replyAuthor&&replyAuthor!==u.discord_id&&recipients.includes(replyAuthor))statements.push(...taskNotice(db,u,[replyAuthor],'Ответ на ваш комментарий',task.title,b.text.trim()));
+                    const others=recipients.filter(id=>id!==replyAuthor);
+                    statements.push(...taskNotice(db,u,others,b.action==='complete'?'Поручение выполнено':'Новый комментарий',task.title,b.text.trim()));
                     await db.batch(statements);return json({ok:true});
                 }
                 return json({error:'Недопустимое действие'},400);
@@ -944,7 +951,7 @@ export default {
                 const data={allowed,required,widgets:[...required.filter(x=>!saved.includes(x)),...saved],size:pref?.widget_size||'compact',notes:notes?.content||'',news,week,user:{game_name:u.game_name,static_id:u.static_id,role:u.role}};
                 if(allowed.includes('leaders')){data.leaders=(await db.prepare('SELECT game_name,total_points FROM weekly_reports WHERE week_start=? AND norm_completed=1 ORDER BY total_points DESC LIMIT 5').bind(week).all()).results;data.bonus=await db.prepare('SELECT COUNT(*) AS n,COALESCE(SUM(total_points),0) AS points FROM weekly_reports WHERE week_start=? AND norm_completed=1').bind(week).first();}
                 if(allowed.includes('pending'))data.pending=(await db.prepare("SELECT COUNT(*) AS n FROM users WHERE role='Pending' AND is_blocked=0").first()).n;
-                if(allowed.includes('health'))data.health={version:'1.11.0',api:true,db:true};
+                if(allowed.includes('health'))data.health={version:'1.11.7',api:true,db:true};
                 if(u.role==='INTS'){
                     data.norm=u.static_id?await db.prepare("SELECT total_points,instructor_points,norm_completed FROM weekly_reports WHERE static_id=? AND week_start=? AND report_type='instructor'").bind(u.static_id,week).first():null;
                     data.trend=u.static_id?(await db.prepare("SELECT week_start,total_points FROM weekly_reports WHERE static_id=? AND report_type='instructor' AND week_start<=? ORDER BY week_start DESC LIMIT 6").bind(u.static_id,week).all()).results:[];
@@ -958,7 +965,7 @@ export default {
             if (path === '/api/notifications') {
                 if (!['Curator','Head','Dep','INTS'].includes(u.role)) return json({error:'Forbidden'},403);
                 const db=env.DB;
-                const visible="e.title<>'Объявление руководства' AND ( ?='Curator' OR e.audience='all' OR (e.audience='managers' AND ? IN ('Head','Dep')) OR e.target=? ) AND (e.created_at >= (SELECT created_at FROM users WHERE discord_id=?) OR ?='Curator')";
+                const visible="e.title<>'Объявление руководства' AND ((e.audience<>'task_private' AND (?='Curator' OR e.audience='all' OR (e.audience='managers' AND ? IN ('Head','Dep')))) OR e.target=?) AND (e.created_at >= (SELECT created_at FROM users WHERE discord_id=?) OR ?='Curator')";
                 const args=[u.role,u.role,u.discord_id,u.discord_id,u.role];
                 // Completed requests no longer belong to the active inbox.
                 const active=visible+" AND (e.title<>'Новая заявка' OR EXISTS(SELECT 1 FROM users x WHERE x.discord_id=e.target AND x.role='Pending' AND x.is_blocked=0)) AND (e.title<>'На согласовании' OR EXISTS(SELECT 1 FROM regulation_proposals p WHERE p.item_id=e.detail AND p.author_id=e.target AND p.created_at=e.created_at AND p.status='pending')) AND NOT (e.title='Решение по согласованию' AND EXISTS(SELECT 1 FROM regulation_proposals p WHERE p.item_id || ' · ' || p.status=e.detail AND p.author_id=e.target AND p.reviewed_at=e.created_at AND p.reviewed_by=?))";
@@ -971,6 +978,10 @@ export default {
                     return json({ok:true});
                 }
                 if(method!=='GET')return json({error:'Method not allowed'},405);
+                if(new URL(req.url).searchParams.get('history')==='1'){
+                    const history=await db.prepare('SELECT e.id,e.app,e.title,e.detail,e.created_at,CASE WHEN r.event_id IS NULL THEN 0 ELSE 1 END AS read FROM notification_events e LEFT JOIN notification_reads r ON r.event_id=e.id AND r.discord_id=? WHERE '+visible+' ORDER BY e.id DESC LIMIT 100').bind(u.discord_id,...args).all();
+                    return json({events:history.results});
+                }
                 const unread=active+' AND NOT EXISTS(SELECT 1 FROM notification_reads r WHERE r.event_id=e.id AND r.discord_id=?)';
                 // Evaluate the visibility and unread predicates once for both the inbox and badges.
                 const result=await db.prepare(`WITH inbox AS MATERIALIZED (
@@ -1189,4 +1200,8 @@ export default {
     }
 };
 
+function taskNotice(db,actor,targets,title,taskTitle,detail=''){
+ return [...new Set(targets)].filter(x=>x&&x!==actor.discord_id).map(id=>db.prepare("INSERT INTO notification_events(app,title,detail,audience,target) SELECT 'announcements',?,?,'task_private',discord_id FROM users WHERE discord_id=? AND is_blocked=0 AND role IN ('Curator','Head','Dep')").bind(title,`${actor.game_name||actor.username} · ${actor.role} — ${taskTitle}${detail?'\n'+detail.slice(0,500):''}`,id));
+}
+async function taskTargets(db,id){return (await db.prepare("SELECT r.discord_id FROM curator_task_recipients r JOIN users u ON u.discord_id=r.discord_id WHERE r.task_id=? AND u.is_blocked=0 AND u.role IN ('Head','Dep') AND (r.individual=1 OR EXISTS(SELECT 1 FROM curator_task_roles tr WHERE tr.task_id=r.task_id AND tr.role=u.role))").bind(id).all()).results.map(x=>x.discord_id);}
 async function syncTaskRoles(db){await db.prepare("INSERT OR IGNORE INTO curator_task_recipients(task_id,discord_id,game_name,static_id,role,individual) SELECT tr.task_id,u.discord_id,u.game_name,u.static_id,u.role,0 FROM curator_task_roles tr JOIN users u ON u.role=tr.role WHERE u.is_blocked=0 AND u.game_name IS NOT NULL").run();}
