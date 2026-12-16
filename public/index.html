@@ -504,8 +504,7 @@ footer{
 @media(prefers-reduced-motion:reduce){#apps .app,#apps .app .tile[data-notify-app]{transform:none!important;transition:none!important;}}
 </style>
 <style id="stable-desktop-motion">
-@keyframes desktopFade{from{opacity:0}to{opacity:1}}
-#desktop:not([hidden]){animation:desktopFade .2s ease-out both;}
+#desktop:not([hidden]){animation:none!important;opacity:1;}
 #desktop .app,#desktop .widget,#desktop .profile{animation:none!important;}
 #desktop .app:hover{transform:none;}
 @media(prefers-reduced-motion:reduce){#desktop:not([hidden]){animation:none!important;}}
@@ -749,6 +748,7 @@ window.addEventListener('popstate',()=>{
     returningHome = false;
     if(!loaded) return;
     if(history.state?.pmNavigation && history.state.app && showApplication(history.state.app)) return;
+    showDesktop();
     loadProfile();
 });
 
@@ -877,6 +877,7 @@ function home(){
         returningHome = true;
         history.back();
     }else{
+        showDesktop();
         loadProfile();
     }
 }
