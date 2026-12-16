@@ -763,7 +763,8 @@ button{border-radius:12px}.remark-btn{background:var(--os-input);color:var(--os-
 .employee-column > .output-panel {flex:auto;min-height:220px;}
 .employee-column .output-panel textarea#out {height:160px;min-height:160px;}
 }
-</style></head>
+</style><style>#copyBtn{transition:background-color .2s,color .2s,border-color .2s} #copyBtn.pm-copy-success{background:#27865f!important;color:#fff!important;border-color:#27865f!important;box-shadow:none!important}</style>
+</head>
 <body>
 
 <header class="pm-masthead"><svg class="pm-emblem" viewBox="0 0 64 64" style="color:#c5ac74" aria-hidden="true"><path d="M25 4h14v16l14-8 7 12-14 8 14 8-7 12-14-8v16H25V44l-14 8-7-12 14-8-14-8 7-12 14 8Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M32 13v39M36 17c-15-5-17 8-4 12s13 10 0 14c-6 2-6 5-1 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="36" cy="17" r="2.3" fill="currentColor" stroke="none"/></svg><div class="pm-kicker">Emergency Medical Services · PM</div><div class="pm-rule"></div><h1>Калькулятор отчётов</h1><div class="pm-subtitle">Paramedic Department · Повышения и еженедельные отчёты</div></header>
@@ -1451,21 +1452,23 @@ applyOSTheme();window.addEventListener('storage',e=>{if(e.key==='pm-theme')apply
         // ============================================================
         //  COPY REPORT
         // ============================================================
-        window.copyReport = function() {
+        let copyFeedbackTimer;
+        window.copyReport = async function() {
             generateReport();
-            navigator.clipboard.writeText(out.value).then(() => {
-                copyBtn.classList.add('btn-success');
-                copyBtn.textContent = '✅ Скопировано!';
-                setTimeout(() => {
-                    copyBtn.classList.remove('btn-success');
-                    copyBtn.textContent = '📋 Копировать отчёт';
-                }, 1200);
-            }).catch(() => {
-                copyBtn.textContent = '❌ Ошибка';
-                setTimeout(() => {
-                    copyBtn.textContent = '📋 Копировать отчёт';
-                }, 1200);
-            });
+            clearTimeout(copyFeedbackTimer);
+            copyBtn.classList.remove('pm-copy-success');
+            try {
+                await navigator.clipboard.writeText(out.value);
+                copyBtn.classList.add('pm-copy-success');
+                copyBtn.textContent = '✓ Отчёт скопирован';
+            } catch {
+                copyBtn.textContent = '❌ Ошибка копирования';
+            }
+            clearTimeout(copyFeedbackTimer);
+            copyFeedbackTimer = setTimeout(() => {
+                copyBtn.classList.remove('pm-copy-success');
+                copyBtn.textContent = '📋 Копировать отчёт';
+            }, 3000);
         };
 
         // ============================================================
