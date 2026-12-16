@@ -1205,7 +1205,7 @@ applyOSTheme();window.addEventListener('storage',e=>{if(e.key==='pm-theme')apply
             if (pv % 5 !== 0) replacementErrors.push('Для замены вакцинаций число ПМП должно быть кратно 5');
             if (vp > vac || pv > pmp) replacementErrors.push('Недостаточно исходных действий для замены');
             if (promo.value === '3→4' && vp > 0) replacementErrors.push('На 3→4 засчитываются исключительно ПМП');
-            $('replacementLimits').textContent = isWeekly() ? '' : `Лимит: ${promo.value === '3→4' ? 0 : maxP} ПМП и ${maxV} вакцин. При замене сначала расходуются дневные ПМП и вакцины ELS.`;
+            $('replacementLimits').textContent = isWeekly() ? '' : `Лимит: ${promo.value === '3→4' ? 0 : maxP} ПМП и ${maxV} вакцин. При замене сначала расходуются дневные ПМП и вакцины ELSH.`;
             if (!replacementErrors.length) {
                 const dayUsed = Math.min(pv, counts[0]);
                 const elsUsed = Math.min(vp, counts[3]);
