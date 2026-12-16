@@ -1087,6 +1087,10 @@ export default {
                     const type = b.report_type;
                     if (!['main','instructor'].includes(type) || (type==='instructor' && u.role==='INTS') || (old && old.report_type!==type)) return json({error:'Нет полномочий или неверный тип'},403);
                     const name=normalizeGameName(b.game_name), sid=String(b.static_id??'').trim();
+                    const day=new Date(new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Moscow'})+'T00:00:00Z');day.setUTCDate(day.getUTCDate()-(day.getUTCDay()+6)%7);
+                    const currentWeek=day.toISOString().slice(0,10);
+                    if(!old && b.week_start && b.week_start!==currentWeek) return json({error:'Отчётная неделя изменилась. Повторите сохранение.'},409);
+                    b.week_start=old?old.week_start:currentWeek;
                     if (!name || !/^\d{1,20}$/.test(sid) || !validWeek(b.week_start)) return json({error:'Проверьте имя, Static ID и неделю'},400);
                     const d=b.report_data, rates=type==='main'?[2,3,1,3,4,3]:[5,5,15,10,2,3,3,4];
                     if (!d || !Array.isArray(d.rows) || d.rows.length!==rates.length) return json({error:'Некорректные показатели'},400);
