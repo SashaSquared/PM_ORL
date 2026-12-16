@@ -707,10 +707,50 @@ const frame = $('frame');
 const placeholder = $('placeholder');
 
 let loaded = false;
+let allowedApps = new Set();
+let frameApp = null;
+let returningHome = false;
+const navState = key => ({pmNavigation:true, app:key});
+if (!history.state?.pmNavigation) history.replaceState(navState(null),'');
+
+function showApplication(key){
+    const app = applications.find(a=>a.key===key && allowedApps.has(key));
+    if(!app) return false;
+    desktop.hidden = true;
+    win.hidden = false;
+    $('appTitle').textContent = app.name;
+    placeholder.hidden = !!app.path;
+    frame.hidden = !app.path;
+    if(app.path && frameApp !== key){
+        // Replace the iframe entry instead of adding a second browser history step.
+        frame.contentWindow.location.replace(app.path);
+        frameApp = key;
+    }
+    $('home').focus({preventScroll:true});
+    return true;
+}
+function openApplication(key){
+    if(!allowedApps.has(key) || returningHome) return;
+    if(history.state?.app){history.replaceState(navState(key),'');}
+    else{history.pushState(navState(key),'');}
+    showApplication(key);
+}
+function showDesktop(){
+    win.hidden = true;
+    if(loaded) desktop.hidden = false;
+}
+window.addEventListener('popstate',()=>{
+    returningHome = false;
+    if(!loaded) return;
+    if(history.state?.pmNavigation && history.state.app && showApplication(history.state.app)) return;
+    showDesktop();
+    loadProfile();
+});
 
 function renderApps(permissions){
 
     $('apps').replaceChildren();
+    allowedApps = new Set(applications.filter(a=>permissions[a.key]===true).map(a=>a.key));
 
     const available = applications.filter(
         app => permissions[app.key] === true
@@ -733,25 +773,7 @@ function renderApps(permissions){
             ${app.path ? '' : '<small>Скоро</small>'}
         `;
 
-        button.onclick = ()=>{
-
-            desktop.hidden = true;
-            win.hidden = false;
-        
-
-            $('appTitle').textContent = app.name;
-
-            placeholder.hidden = !!app.path;
-            frame.hidden = !app.path;
-
-            if(app.path){
-                frame.src = app.path;
-            }else{
-                frame.removeAttribute('src');
-            }
-
-            $('home').focus({preventScroll:true});
-        };
+        button.onclick = ()=>openApplication(app.key);
 
         $('apps').append(button);
     });
@@ -825,8 +847,11 @@ async function loadProfile(){
         window.refreshDesktop?.();
 
         $('loading').hidden = true;
-        desktop.hidden = false;
         loaded = true;
+        if(!history.state?.app || !showApplication(history.state.app)){
+            if(history.state?.app) history.replaceState(navState(null),'');
+            showDesktop();
+        }
 
     }catch(error){
 
@@ -839,16 +864,14 @@ async function loadProfile(){
 }
 
 function home(){
-
-    win.hidden = true;
-
-    frame.removeAttribute('src');
-
-    if(loaded){
-        desktop.hidden = false;
+    if(returningHome) return;
+    if(history.state?.pmNavigation && history.state.app){
+        returningHome = true;
+        history.back();
+    }else{
+        showDesktop();
+        loadProfile();
     }
-
-    loadProfile();
 }
 
 $('home').onclick = home;
