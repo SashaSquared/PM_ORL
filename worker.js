@@ -1,6 +1,6 @@
 function validWeek(s){if(typeof s!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;const d=new Date(s+'T00:00:00Z');return !isNaN(d)&&d.toISOString().slice(0,10)===s&&d.getUTCDay()===1;}
 function canEditReport(u,r){return ['Curator','Head','Dep'].includes(u.role)|| (u.role==='INTS' && r.report_type==='main' && r.checked_by===u.discord_id);}
-function canDeleteReport(u,r){return ['Curator','Head','Dep'].includes(u.role)||(u.role==='INTS'&&r.report_type==='main');}
+function canDeleteReport(u,r){return ['Curator','Head','Dep'].includes(u.role)||(u.role==='INTS'&&r.report_type==='main'&&r.checked_by===u.discord_id);}
 
 /* =========================================
    PM OS — SERVER API v1.6.0
