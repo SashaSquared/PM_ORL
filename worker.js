@@ -925,7 +925,7 @@ export default {
                 return json({ok:true});
             }
             if (path === '/api/desktop') {
-                const allowed = ({Curator:['week','news','notes','leaders','bonus','health'],Head:['week','news','notes','leaders','bonus'],Dep:['week','news','notes','pending'],INTS:['week','checks','trend','bosses','favorites','notes']})[u.role];
+                const allowed = ({Curator:['week','news','notes','leaders','bonus','health'],Head:['week','news','notes','leaders','bonus'],Dep:['week','news','notes','pending'],INTS:['week','trend','bosses','favorites','notes']})[u.role];
                 const required = u.role==='INTS'?['week']:['week','news'];
                 if (!allowed) return json({error:'Нет доступа'},403);
                 const db=env.DB;
@@ -947,7 +947,7 @@ export default {
                 if(allowed.includes('news'))await syncTaskRoles(db);
                 const news=allowed.includes('news')?(await db.prepare(u.role==='Curator'?"SELECT t.id,t.title,COUNT(r.discord_id) AS total,COALESCE(SUM(r.done),0) AS done FROM curator_tasks t JOIN curator_task_recipients r ON r.task_id=t.id GROUP BY t.id ORDER BY t.id DESC LIMIT 10":"SELECT t.id,t.title,r.done FROM curator_tasks t JOIN curator_task_recipients r ON r.task_id=t.id WHERE r.discord_id=? AND (r.individual=1 OR EXISTS (SELECT 1 FROM curator_task_roles tr JOIN users uu ON uu.discord_id=r.discord_id AND uu.role=tr.role WHERE tr.task_id=r.task_id)) ORDER BY r.done,t.id DESC LIMIT 10").bind(...(u.role==='Curator'?[]:[u.discord_id])).all()).results:[];
                 const day=new Date(new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Moscow'})+'T00:00:00Z');day.setUTCDate(day.getUTCDate()-(day.getUTCDay()+6)%7);const week=day.toISOString().slice(0,10);
-                const saved=pref?JSON.parse(pref.widgets).filter(x=>allowed.includes(x)):allowed.slice(0,4);
+                const saved=pref?JSON.parse(pref.widgets).filter(x=>allowed.includes(x)):(u.role==='INTS'?['week','trend','bosses']:allowed.slice(0,4));
                 const data={allowed,required,widgets:[...required.filter(x=>!saved.includes(x)),...saved],size:pref?.widget_size||'compact',notes:notes?.content||'',news,week,user:{game_name:u.game_name,static_id:u.static_id,role:u.role}};
                 if(allowed.includes('leaders')){data.leaders=(await db.prepare('SELECT game_name,total_points FROM weekly_reports WHERE week_start=? AND norm_completed=1 ORDER BY total_points DESC LIMIT 5').bind(week).all()).results;data.bonus=await db.prepare('SELECT COUNT(*) AS n,COALESCE(SUM(total_points),0) AS points FROM weekly_reports WHERE week_start=? AND norm_completed=1').bind(week).first();}
                 if(allowed.includes('pending'))data.pending=(await db.prepare("SELECT COUNT(*) AS n FROM users WHERE role='Pending' AND is_blocked=0").first()).n;
@@ -955,7 +955,6 @@ export default {
                 if(u.role==='INTS'){
 
                     data.trend=u.static_id?(await db.prepare("SELECT week_start,total_points FROM weekly_reports WHERE static_id=? AND report_type='instructor' AND week_start<=? ORDER BY week_start DESC LIMIT 6").bind(u.static_id,week).all()).results:[];
-                    data.checks=await db.prepare('SELECT COUNT(*) AS n FROM weekly_reports WHERE checked_by=? AND week_start=?').bind(u.discord_id,week).first();
                     data.bosses=(await db.prepare("SELECT game_name,role FROM users WHERE role IN ('Curator','Head','Dep') AND is_blocked=0 ORDER BY CASE role WHEN 'Curator' THEN 0 WHEN 'Head' THEN 1 ELSE 2 END,game_name").all()).results;
                     data.favorites=(await db.prepare('SELECT i.item_id FROM regulation_favorites f JOIN regulation_items i ON i.item_id=f.item_id WHERE f.discord_id=? ORDER BY i.sort_order LIMIT 20').bind(u.discord_id).all()).results;
                 }
