@@ -335,7 +335,7 @@ export default {
 
                 return json({
                     service: 'PM OS',
-                    version: '1.11.7',
+                    version: '1.12.12',
                     status: 'ok',
                     database: 'connected',
 
@@ -951,7 +951,7 @@ export default {
                 const data={allowed,required,widgets:[...required.filter(x=>!saved.includes(x)),...saved],size:pref?.widget_size||'compact',notes:notes?.content||'',news,week,user:{game_name:u.game_name,static_id:u.static_id,role:u.role}};
                 if(allowed.includes('leaders')){data.leaders=(await db.prepare('SELECT game_name,total_points FROM weekly_reports WHERE week_start=? AND norm_completed=1 ORDER BY total_points DESC LIMIT 5').bind(week).all()).results;data.bonus=await db.prepare('SELECT COUNT(*) AS n,COALESCE(SUM(total_points),0) AS points FROM weekly_reports WHERE week_start=? AND norm_completed=1').bind(week).first();}
                 if(allowed.includes('pending'))data.pending=(await db.prepare("SELECT COUNT(*) AS n FROM users WHERE role='Pending' AND is_blocked=0").first()).n;
-                if(allowed.includes('health'))data.health={version:'1.12.2',api:true,db:true};
+                if(allowed.includes('health'))data.health={version:'1.12.12',api:true,db:true};
                 if(u.role==='INTS'){
 
                     data.trend=u.static_id?(await db.prepare("SELECT week_start,total_points FROM weekly_reports WHERE static_id=? AND report_type='instructor' AND week_start<=? ORDER BY week_start DESC LIMIT 6").bind(u.static_id,week).all()).results:[];
@@ -1095,7 +1095,7 @@ export default {
                     if (!d || !Array.isArray(d.rows) || d.rows.length!==rates.length) return json({error:'Некорректные показатели'},400);
                     const integer=n=>Number.isSafeInteger(n)&&n>=0&&n<=1000000;
                     if (!d.rows.every(r=>r&&integer(r.total)&&integer(r.rejected)&&r.rejected<=r.total&&(type!=='main'||integer(r.bodi)))) return json({error:'Проверьте количества'},400);
-                    const extra=type==='main'?d.extra:0;
+                    const extra=type==='main'?d.extra:(d.extra===undefined?0:d.extra);
                     if (!integer(extra)) return json({error:'Некорректные дополнительные баллы'},400);
                     const pts=d.rows.map((r,i)=>(r.total-r.rejected)*rates[i]);
                     const total=pts.reduce((a,b)=>a+b,extra), instr=type==='instructor'?pts.slice(0,4).reduce((a,b)=>a+b,0):0;
@@ -1105,7 +1105,7 @@ export default {
                     const remarks=String(b.remarks??'').slice(0,10000), data=JSON.stringify(d);
                     if(data.length>30000)return json({error:'Слишком большой отчёт'},400);
                     const labels=type==='main'?['ПМП день','ПМП ночь','Отмена вызова','Вакцинация ELS','Вакцинация SH/PB','Медсправки']:['Проверка повышений','Проверка недельников','Крафт','Проверка больниц','Дневная реанимация','Ночная реанимация','Вакцинация','Медсправки'];
-                    const reportText=[name+' · Static ID: '+sid,...labels.map((l,i)=>l+': '+(d.rows[i].total-d.rows[i].rejected)),...(type==='main'?['Дата вступления: '+d.join_date,'Доп. баллы: '+extra]:['Инструкторские баллы: '+instr,'Выслуга: '+String(d.seniority||'')]),'Общий балл: '+total,norm?'Норма выполнена':'Норма не выполнена',remarks].join('\n');
+                    const reportText=[name+' · Static ID: '+sid,...labels.map((l,i)=>l+': '+(d.rows[i].total-d.rows[i].rejected)),...(type==='main'?['Дата вступления: '+d.join_date,'Доп. баллы: '+extra]:['Инструкторские баллы: '+instr,'Выслуга: '+String(d.seniority||''),'Доп. баллы: '+extra]),'Общий балл: '+total,norm?'Норма выполнена':'Норма не выполнена',remarks].join('\n');
                     const values=[name,sid,b.week_start,end.toISOString().slice(0,10),total,instr,norm,data,reportText,remarks];
                     try {
                         if(old) await env.DB.prepare('UPDATE weekly_reports SET game_name=?,static_id=?,week_start=?,week_end=?,total_points=?,instructor_points=?,norm_completed=?,report_data=?,report_text=?,remarks=?,updated_at=CURRENT_TIMESTAMP,updated_by=? WHERE id=?').bind(...values,u.discord_id,old.id).run();
